@@ -1,0 +1,21 @@
+theme = "harbor"
+
+[terminal]
+columns = 96
+rows = 28
+scrollback = 3000
+
+[themes.harbor]
+base = "night"
+foreground = "#deecf7"
+background = "#102331"
+cursor = "#5edac1"
+
+[[sessions]]
+name = "work"
+protocol = "shell"
+
+[[sessions]]
+name = "monitor"
+protocol = "serial"
+startup = false

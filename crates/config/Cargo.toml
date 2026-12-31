@@ -1,0 +1,15 @@
+[package]
+name = "windterm-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
+windterm-session.workspace = true
+windterm-terminal.workspace = true

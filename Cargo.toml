@@ -1,0 +1,22 @@
+[workspace]
+members = ["crates/terminal", "crates/session", "crates/config", "apps/windterm"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+windterm-terminal = { path = "crates/terminal" }
+windterm-session = { path = "crates/session" }
+windterm-config = { path = "crates/config" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
+vte = { version = "0.15", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

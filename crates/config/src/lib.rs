@@ -1,0 +1,254 @@
+//! Validated, bounded TOML configuration with named color themes.
+
+mod theme;
+
+use std::{
+    collections::BTreeMap,
+    fmt,
+    fs::File,
+    io::{self, Read, Write},
+    path::Path,
+};
+
+use serde::{Deserialize, Serialize};
+use theme::ThemeSpec;
+use windterm_session::{Protocol, SessionError, SessionManager};
+use windterm_terminal::TerminalOptions;
+
+pub use theme::{ResolvedColors, Theme};
+
+const MAX_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigError {
+    Io(io::ErrorKind),
+    TooLarge,
+    InvalidToml,
+    InvalidTerminalSize,
+    InvalidTheme,
+    UnknownTheme,
+    Session(SessionError),
+    SessionLimit,
+}
+
+impl From<io::Error> for ConfigError {
+    fn from(value: io::Error) -> Self {
+        Self::Io(value.kind())
+    }
+}
+
+impl From<SessionError> for ConfigError {
+    fn from(value: SessionError) -> Self {
+        Self::Session(value)
+    }
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(kind) => write!(f, "configuration I/O error ({kind})"),
+            Self::TooLarge => f.write_str("configuration exceeds 1 MiB"),
+            Self::InvalidToml => f.write_str("invalid TOML or unsupported configuration field"),
+            Self::InvalidTerminalSize => f.write_str("invalid terminal dimensions or history size"),
+            Self::InvalidTheme => f.write_str("invalid theme name or color"),
+            Self::UnknownTheme => f.write_str("unknown theme"),
+            Self::Session(e) => write!(f, "invalid session configuration ({e})"),
+            Self::SessionLimit => f.write_str("too many sessions or startup cells"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct TerminalSpec {
+    columns: usize,
+    rows: usize,
+    scrollback: usize,
+}
+
+impl Default for TerminalSpec {
+    fn default() -> Self {
+        let o = TerminalOptions::default();
+        Self {
+            columns: o.columns(),
+            rows: o.rows(),
+            scrollback: o.scrollback(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SessionProfile {
+    pub name: String,
+    pub protocol: Protocol,
+    #[serde(default = "enabled")]
+    pub startup: bool,
+}
+
+fn enabled() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct FileConfig {
+    theme: String,
+    terminal: TerminalSpec,
+    themes: BTreeMap<String, ThemeSpec>,
+    sessions: Vec<SessionProfile>,
+}
+
+impl Default for FileConfig {
+    fn default() -> Self {
+        Self {
+            theme: "night".into(),
+            terminal: TerminalSpec::default(),
+            themes: BTreeMap::new(),
+            sessions: vec![SessionProfile {
+                name: "local".into(),
+                protocol: Protocol::Shell,
+                startup: true,
+            }],
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Config {
+    file: FileConfig,
+    terminal: TerminalOptions,
+    themes: BTreeMap<String, Theme>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self::validate(FileConfig::default()).expect("valid built-in configuration")
+    }
+}
+
+impl Config {
+    pub fn load(path: impl AsRef<Path>) -> Result<Self, ConfigError> {
+        let mut bytes = Vec::new();
+        File::open(path)?
+            .take(MAX_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > MAX_BYTES {
+            return Err(ConfigError::TooLarge);
+        }
+        Self::from_toml(std::str::from_utf8(&bytes).map_err(|_| ConfigError::InvalidToml)?)
+    }
+
+    pub fn from_toml(text: &str) -> Result<Self, ConfigError> {
+        if text.len() > MAX_BYTES {
+            return Err(ConfigError::TooLarge);
+        }
+        let file = toml::from_str(text).map_err(|_| ConfigError::InvalidToml)?;
+        Self::validate(file)
+    }
+
+    pub fn to_toml(&self) -> Result<String, ConfigError> {
+        let data = toml::to_string_pretty(&self.file).map_err(|_| ConfigError::InvalidToml)?;
+        if data.len() > MAX_BYTES {
+            return Err(ConfigError::TooLarge);
+        }
+        Ok(data)
+    }
+
+    /// Write a new TOML file. Existing files are never truncated.
+    pub fn save_new(&self, path: impl AsRef<Path>) -> Result<(), ConfigError> {
+        let data = self.to_toml()?;
+        File::create_new(path)?.write_all(data.as_bytes())?;
+        Ok(())
+    }
+
+    fn validate(file: FileConfig) -> Result<Self, ConfigError> {
+        let t = &file.terminal;
+        let terminal = TerminalOptions::new(t.columns, t.rows, t.scrollback)
+            .map_err(|_| ConfigError::InvalidTerminalSize)?;
+        let mut themes =
+            BTreeMap::from([("night".into(), Theme::NIGHT), ("day".into(), Theme::DAY)]);
+        for (name, spec) in &file.themes {
+            if name.is_empty()
+                || name.len() > 80
+                || name.trim() != name
+                || name.chars().any(char::is_control)
+                || themes.contains_key(name)
+            {
+                return Err(ConfigError::InvalidTheme);
+            }
+            themes.insert(name.clone(), spec.build()?);
+        }
+        if !themes.contains_key(&file.theme) {
+            return Err(ConfigError::UnknownTheme);
+        }
+        if file.sessions.len() > 256
+            || file.sessions.iter().filter(|s| s.startup).count() * t.rows * t.columns > 1_048_576
+        {
+            return Err(ConfigError::SessionLimit);
+        }
+        let config = Self {
+            file,
+            terminal,
+            themes,
+        };
+        // Validate profiles before allocating any grids, using the manager's naming rules.
+        config.profiles()?;
+        Ok(config)
+    }
+
+    pub fn terminal(&self) -> TerminalOptions {
+        self.terminal
+    }
+
+    pub fn themes(&self) -> impl ExactSizeIterator<Item = (&str, &Theme)> {
+        self.themes
+            .iter()
+            .map(|(name, theme)| (name.as_str(), theme))
+    }
+
+    pub fn theme_name(&self) -> &str {
+        &self.file.theme
+    }
+
+    pub fn theme(&self) -> &Theme {
+        &self.themes[&self.file.theme]
+    }
+
+    pub fn select_theme(&mut self, name: &str) -> Result<(), ConfigError> {
+        if !self.themes.contains_key(name) {
+            return Err(ConfigError::UnknownTheme);
+        }
+        self.file.theme = name.to_owned();
+        Ok(())
+    }
+
+    pub fn sessions(&self) -> &[SessionProfile] {
+        &self.file.sessions
+    }
+
+    fn profiles(&self) -> Result<SessionManager, ConfigError> {
+        let mut manager = SessionManager::new(self.terminal);
+        for profile in &self.file.sessions {
+            manager.create(&profile.name, profile.protocol)?;
+        }
+        Ok(manager)
+    }
+
+    /// Start enabled profiles in file order and focus the first one.
+    pub fn create_sessions(&self) -> Result<SessionManager, ConfigError> {
+        let mut manager = self.profiles()?;
+        let mut selected = false;
+        for profile in self.sessions().iter().filter(|p| p.startup) {
+            let id = manager.find(&profile.name).ok_or(SessionError::NotFound)?;
+            manager.start(id)?;
+            if !selected {
+                manager.select(id)?;
+                selected = true;
+            }
+        }
+        Ok(manager)
+    }
+}
