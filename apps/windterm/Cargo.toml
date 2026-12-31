@@ -14,6 +14,7 @@ windterm-protocol.workspace = true
 windterm-config.workspace = true
 windterm-session.workspace = true
 windterm-terminal.workspace = true
+windterm-workbench.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

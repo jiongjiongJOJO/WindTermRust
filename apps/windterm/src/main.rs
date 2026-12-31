@@ -1,6 +1,7 @@
 //! Offline VT snapshots and explicitly requested live terminals.
 
 mod input;
+mod desktop;
 mod live;
 mod render;
 
@@ -15,10 +16,11 @@ use std::{
 use windterm_config::Config;
 use windterm_session::SessionState;
 
-const USAGE: &str = "windterm [--config FILE] [--session NAME] [--html | --connect]
+const USAGE: &str = "windterm [--config FILE] [--session NAME] [--html | --connect | --gui]
 By default read VT bytes from stdin and print the final viewport.
 Use --html for a static, themed snapshot.
-Use --connect in a terminal to open only the selected session (Ctrl+] closes it).";
+Use --connect in a terminal to open only the selected session (Ctrl+] closes it).
+Use --gui in a terminal to open the multi-session desktop workbench.";
 
 fn main() -> ExitCode {
     match run() {
@@ -36,6 +38,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut profile = None;
     let mut html = false;
     let mut connect = false;
+    let mut gui = false;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--config") if path.is_none() => {
@@ -50,6 +53,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             Some("--html") if !connect => html = true,
             Some("--connect") if !html && !connect => connect = true,
+            Some("--gui") if !html && !connect && !gui => gui = true,
             Some("--help" | "-h") => {
                 println!("{USAGE}");
                 return Ok(());
@@ -64,6 +68,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
     if connect {
         return live::run(&config, profile.as_deref());
+    }
+    if gui {
+        return desktop::run(&config);
     }
     let mut sessions = config.create_sessions()?;
     let id = if let Some(name) = profile {

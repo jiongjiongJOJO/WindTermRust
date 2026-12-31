@@ -105,9 +105,10 @@ fn invalid_files_fail_before_startup_without_echoing_input() {
         Config::from_toml(&" ".repeat(1024 * 1024 + 1)).unwrap_err(),
         ConfigError::TooLarge
     );
-    let profiles = (0..5)
-        .map(|i| format!("\n[[sessions]]\nname='{i}'\nprotocol='tcp'"))
-        .collect::<String>();
+    let mut profiles = String::new();
+    for i in 0..5 {
+        write!(profiles, "\n[[sessions]]\nname='{i}'\nprotocol='tcp'").unwrap();
+    }
     let cfg = format!("[terminal]\ncolumns=512\nrows=512{profiles}");
     assert_eq!(
         Config::from_toml(&cfg).unwrap_err(),
@@ -342,3 +343,5 @@ fn live_example_covers_every_channel_without_opening_any() {
         ]
     );
 }
+use std::fmt::Write as _;
+

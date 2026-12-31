@@ -1,5 +1,12 @@
 [workspace]
-members = ["crates/terminal", "crates/protocol", "crates/session", "crates/config", "apps/windterm"]
+members = [
+    "crates/terminal",
+    "crates/protocol",
+    "crates/session",
+    "crates/config",
+    "crates/workbench",
+    "apps/windterm",
+]
 resolver = "3"
 
 [workspace.package]
@@ -13,6 +20,7 @@ windterm-terminal = { path = "crates/terminal" }
 windterm-protocol = { path = "crates/protocol" }
 windterm-session = { path = "crates/session" }
 windterm-config = { path = "crates/config" }
+windterm-workbench = { path = "crates/workbench" }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 unicode-segmentation = "1.12"

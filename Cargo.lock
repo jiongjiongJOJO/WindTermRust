@@ -770,6 +770,7 @@ dependencies = [
  "windterm-protocol",
  "windterm-session",
  "windterm-terminal",
+ "windterm-workbench",
 ]
 
 [[package]]
@@ -808,6 +809,15 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "vte",
+]
+
+[[package]]
+name = "windterm-workbench"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windterm-protocol",
+ "windterm-session",
 ]
 
 [[package]]

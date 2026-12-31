@@ -1,0 +1,16 @@
+[package]
+name = "windterm-workbench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+windterm-protocol.workspace = true
+windterm-session.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
