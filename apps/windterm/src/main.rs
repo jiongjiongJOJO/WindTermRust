@@ -1,5 +1,7 @@
-//! Offline VT snapshot utility. No commands are executed and no connections are made.
+//! Offline VT snapshots and explicitly requested live terminals.
 
+mod input;
+mod live;
 mod render;
 
 use std::{
@@ -13,9 +15,10 @@ use std::{
 use windterm_config::Config;
 use windterm_session::SessionState;
 
-const USAGE: &str = "windterm [--config FILE] [--session NAME] [--html]
-Read VT bytes from standard input and print the final viewport.
-Use --html for a static, themed snapshot. No transport is opened.";
+const USAGE: &str = "windterm [--config FILE] [--session NAME] [--html | --connect]
+By default read VT bytes from stdin and print the final viewport.
+Use --html for a static, themed snapshot.
+Use --connect in a terminal to open only the selected session (Ctrl+] closes it).";
 
 fn main() -> ExitCode {
     match run() {
@@ -32,6 +35,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut path = None;
     let mut profile = None;
     let mut html = false;
+    let mut connect = false;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--config") if path.is_none() => {
@@ -44,7 +48,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .ok_or(USAGE)?,
                 );
             }
-            Some("--html") => html = true,
+            Some("--html") if !connect => html = true,
+            Some("--connect") if !html && !connect => connect = true,
             Some("--help" | "-h") => {
                 println!("{USAGE}");
                 return Ok(());
@@ -57,6 +62,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         Some(path) => Config::load(path)?,
         None => Config::default(),
     };
+    if connect {
+        return live::run(&config, profile.as_deref());
+    }
     let mut sessions = config.create_sessions()?;
     let id = if let Some(name) = profile {
         let id = sessions.find(&name).ok_or("unknown session")?;

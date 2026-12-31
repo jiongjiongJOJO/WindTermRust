@@ -1,6 +1,6 @@
 # WindTermRust
 
-用 Rust 分阶段实现跨平台终端。第一阶段交付三个库和一个离线快照工具，可将标准输入中的 VT 字节流转换成最终屏幕的纯文本或静态 HTML。程序不启动子进程，不连接远端，也不访问串口。
+用 Rust 分阶段实现跨平台终端。默认从标准输入读取 VT 字节流，导出纯文本或静态 HTML 快照。第二阶段新增交互式命令行终端，只有显式传入 `--connect` 才会打开实际通道。
 
 [功能对照与分期](docs/features.md) 按上游公开 README 的 59 个功能条目逐行登记，另列快捷键、性能场景和远期规划。项目仅对照公开功能清单，独立编写实现，通用依赖通过 Cargo 引用。[上游 README](https://github.com/kingToolbox/WindTerm/blob/a8336c1d1e3dd1a981500dae8ef9eb42066de95f/README.md#license) 说明 WindTerm 部分开源，已发布的源码除第三方目录外采用 Apache-2.0。该说明只描述上游。
 
@@ -32,14 +32,41 @@ printf '\033[1;36mWindTermRust\033[0m\r\n\033[38;2;255;175;95m终端预览\033[0
 
 工具读到 EOF 后生成一次快照。普通输出保留前导空白与中间空行，省略每行末尾的空格及底部空行。HTML 输出保留整张网格、配色、字形属性和当前可见光标，不包含脚本或外部资源。两种输出都不含回滚历史。传入 `--session monitor` 可显式启用示例中的第二个内存会话。省略 `--config` 时使用内置默认值。
 
+## 交互终端
+
+在终端中运行第一条命令即可打开本地 Shell。第二条显式选择[六种通道示例](examples/live.toml)中的 TCP 会话，需要本机先有对应服务。按 `Ctrl+]` 断开，或正常退出子进程。
+
+```sh
+cargo run --locked -p windterm -- --connect
+cargo run --locked -p windterm -- --config examples/live.toml --session stream --connect
+```
+
+交互模式需要标准输入和输出均为终端，与 `--html` 互斥。省略 `--session` 时只打开第一个启用项。显式选择可打开 `startup = false` 的会话。仅使用可信配置，Shell 会按配置启动本地程序。外层终端决定实时行列数，VT 屏幕按主题重绘，结束后恢复外层终端。
+
+| `protocol` | `connection` 字段 | 实现和范围 |
+| --- | --- | --- |
+| `shell` | 可省略，或指定 `program` 可执行文件 | `portable-pty` 提供 PTY / ConPTY，支持输入、尺寸同步和退出状态 |
+| `ssh` | `host`，可选 `port` | 系统 OpenSSH 的 `ssh` 交互终端，申请远端 PTY |
+| `sftp` | `host`，可选 `port` | 系统 OpenSSH 的 `sftp` 命令行，支持交互式文件操作。内置文件面板及传输任务留待 P4 |
+| `telnet` | `host`，`port` 默认 23 | 增量解析 IAC 和子协商，响应 BINARY、ECHO、SGA、TTYPE 与 NAWS。区分 NVT 与二进制模式 |
+| `tcp` | `host` 和 `port` | 原始双向字节流，地址解析后连接总超时 10 秒 |
+| `serial` | `device`，`baud_rate` 默认 115200 | 按设备路径或端口名打开，8N1，无流控 |
+
+`host` 接受裸 IP 地址、主机名或简单别名。SSH 和 SFTP 需要对应的系统客户端已能在严格主机校验及批处理模式下连接目标。省略端口时沿用系统客户端设置。目标和程序作为独立参数传递，错误提示不包含目标及底层进程输出。通道打开表示本地客户端已启动，远端建立失败会通过客户端退出状态报告。
+
+### 验证范围
+
+自动测试在本机完成，TCP 和 Telnet 使用随机回环端口，Unix 上用真实 PTY 验证交互、窗口同步、退出、连续大块回显和虚拟串口重开。OpenSSH 参数构造测试不需要服务端。Linux 已另用隔离的回环服务验证 SSH 输入与远端窗口变化，以及 SFTP 在临时目录中上传、改名、下载、逐字节比对和删除。Windows 和 macOS 已交叉编译检查，仍需平台实机验证。物理串口和桌面窗口尚未验收。
+
 ## 工作区与数据流
 
 | 成员 | 职责 | 测试 |
 | --- | --- | --- |
 | [windterm-terminal](crates/terminal/src/lib.rs) | 增量解码、光标和模式、主备屏、回滚、逻辑颜色、重绘范围 | [VT 与网格](crates/terminal/tests/vt.rs) |
-| [windterm-session](crates/session/src/lib.rs) | 会话 ID、顺序、焦点、生命周期、尺寸和独立终端 | [会话行为](crates/session/tests/sessions.rs) |
+| [windterm-protocol](crates/protocol/src/lib.rs) | 通道打开、收发、尺寸同步、Telnet 协商和进程管理 | [通道测试](crates/protocol/tests/channels.rs) |
+| [windterm-session](crates/session/src/lib.rs) | 会话 ID、顺序、焦点、生命周期、尺寸和独立终端 | [会话行为](crates/session/tests/sessions.rs)、[连接生命周期](crates/session/tests/live.rs) |
 | [windterm-config](crates/config/src/lib.rs) | TOML 读写与校验、命名主题、颜色解析、启动配置 | [配置及配色](crates/config/tests/config.rs) |
-| [windterm](apps/windterm/src/main.rs) | 离线读取输入、分发到指定会话、导出最终视口 | [命令行集成](apps/windterm/tests/cli.rs) |
+| [windterm](apps/windterm/src/main.rs) | 快照导出、交互式输入与增量绘制 | [离线命令行](apps/windterm/tests/cli.rs)、[嵌套 PTY](apps/windterm/tests/live.rs) |
 
 `Config::load` 或 `Config::from_toml` 校验完整配置，`create_sessions` 按顺序建立会话。调用 `SessionManager::feed` 传入字节，使用 `Session::terminal` 读取渲染状态。直接使用终端库时，`Terminal::default()` 即可接收 `feed(&[u8])`。终端层不依赖文件格式、UI 或传输层。
 
@@ -50,11 +77,13 @@ printf '\033[1;36mWindTermRust\033[0m\r\n\033[38;2;255;175;95m终端预览\033[0
 - `Style` 保存默认色、索引色或 RGB 和字形属性。`Theme::resolve` 在渲染时处理色板、反色和隐藏。切换配色后重绘即可，无需重放输入。光标支持块状、下划线、竖线以及可见和闪烁状态。
 - `take_dirty_rows` 返回并清除待重绘行的左闭右开区间。首次绘制、切屏和尺寸变化触发全屏刷新。外部主题变化由调用方触发全屏刷新。
 - 只有主屏全宽全高的正常向上滚动进入有界回滚。缩小高度时优先保留光标可见，改变宽度会截断或补空，裁切处清理残缺的双列字形。当前不重排历史段落。
-- 仅实现常用 VT 子集。鼠标跟踪、应用光标和括号粘贴只记录模式，尚无交互输入编码、完整终端型号仿真或 vttest 兼容性结论。
+- 交互命令行按当前模式编码方向键、功能键、鼠标点击与移动、括号粘贴。仅实现常用 VT 子集，尚无完整终端型号仿真或 vttest 兼容性结论。
 
 ### 会话生命周期
 
 创建和复制得到 `Idle`。调用 `start` 后进入 `Running` 并分配独立屏幕，只有此状态接收字节。`stop` 转入 `Stopped`，保留最后画面供读取。再次启动使用新网格和解析器。`close` 移除会话，关闭选中项时优先选择右侧邻居。管理器内的 ID 单调增长，改名不改变 ID。复制保留协议类型和尺寸，运行内容不会随之复制。
+
+实时会话可用 `Config::create_profiles` 建立空闲列表，再用 `SessionProfile::endpoint` 构造目标。调用 `SessionManager::connect` 打开匹配的通道，`send` 发送输入，`poll` 消费一次读取并分发到对应的 VT 屏幕，`resize` 同步尺寸。PTY 写入按顺序排队，队列满时返回 `Busy`，可继续轮询后重试。EOF 或通道错误会停止会话，`stop`、`close` 和释放管理器也会释放通道。再次连接会重新创建解析器。复制会话只保留类型和尺寸。
 
 ### TOML 配置
 
@@ -64,7 +93,8 @@ printf '\033[1;36mWindTermRust\033[0m\r\n\033[38;2;255;175;95m终端预览\033[0
 | `theme` | 默认 `night`，可选 `day` 或自定义名称 |
 | `[themes.名称]` | `base` 选 `night` 或 `day`。可覆盖 `foreground`、`background`、`cursor` 与 16 项 `palette`，颜色格式均为 `"#RRGGBB"` |
 | `[[sessions]]` | 省略时使用一个名为 `local` 的 Shell 会话。显式声明时每项需有唯一的 `name` 和 `protocol`。名称区分大小写，限 1 至 80 个字符，无首尾空白及控制字符 |
-| `protocol` | `shell`、`ssh`、`sftp`、`telnet`、`tcp`、`tmux`、`serial`。P1 仅作类型标记 |
-| `startup` | 默认 `true`，按文件顺序启动并选中第一个启用项。全部关闭时，命令行需显式选择会话 |
+| `protocol` | `shell`、`ssh`、`sftp`、`telnet`、`tcp`、`tmux`、`serial`。其中 `tmux` 目前仅作类型标记 |
+| `connection` | 按上表填写。离线模式可以省略，提供时校验字段与协议是否匹配 |
+| `startup` | 默认 `true`，离线模式按顺序启动内存会话，交互模式只连接选中项。全部关闭时需显式选择会话 |
 
 文件上限 1 MiB，最多 256 个会话，启动视口合计最多 1048576 格。未知字段、重复名称、无效尺寸和配色会返回错误。错误信息不回显配置原文。`Config::select_theme` 切换当前主题，`Config::to_toml` 可导出配置，`save_new` 写入新文件并拒绝覆盖已有文件。运行中会话的屏幕、临时改名及布局不会自动写回文件。

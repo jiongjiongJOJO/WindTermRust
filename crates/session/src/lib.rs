@@ -1,24 +1,21 @@
-//! Ordered, in-memory sessions. Protocols describe intent. No transport is opened here.
+//! Ordered terminal sessions. Only an explicit connect opens a live channel.
 
 use std::{
     collections::BTreeMap,
     fmt,
     ops::{Bound, Range},
+    time::Duration,
 };
 
-use serde::{Deserialize, Serialize};
+use windterm_protocol::{Connection, Error as ChannelError, Event};
+pub use windterm_protocol::{Endpoint, Protocol};
 use windterm_terminal::{Terminal, TerminalOptions};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Protocol {
-    Shell,
-    Ssh,
-    Sftp,
-    Telnet,
-    Tcp,
-    Tmux,
-    Serial,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionEvent {
+    Pending,
+    Output(usize),
+    Closed(Option<u32>),
 }
 
 /// Assigned in creation order, never reused by a manager.
@@ -47,6 +44,8 @@ pub enum SessionError {
     NotRunning,
     InvalidSize,
     LimitReached,
+    NotConnected,
+    Channel(ChannelError),
 }
 
 impl fmt::Display for SessionError {
@@ -59,6 +58,8 @@ impl fmt::Display for SessionError {
             Self::NotRunning => "session is not running",
             Self::InvalidSize => "invalid terminal size",
             Self::LimitReached => "session capacity exceeded",
+            Self::NotConnected => "session has no live channel",
+            Self::Channel(error) => return error.fmt(f),
         })
     }
 }
@@ -67,7 +68,7 @@ impl std::error::Error for SessionError {}
 
 enum Buffer {
     Idle,
-    Running(Box<Terminal>),
+    Running(Box<Terminal>, Option<Box<Connection>>),
     Stopped(Box<Terminal>),
 }
 
@@ -99,15 +100,27 @@ impl Session {
     pub fn state(&self) -> SessionState {
         match self.buffer {
             Buffer::Idle => SessionState::Idle,
-            Buffer::Running(_) => SessionState::Running,
+            Buffer::Running(..) => SessionState::Running,
             Buffer::Stopped(_) => SessionState::Stopped,
+        }
+    }
+
+    pub fn is_connected(&self) -> bool {
+        matches!(self.buffer, Buffer::Running(_, Some(_)))
+    }
+
+    fn channel(&mut self) -> Result<&mut Connection, SessionError> {
+        match &mut self.buffer {
+            Buffer::Running(_, Some(channel)) => Ok(channel),
+            Buffer::Running(_, None) => Err(SessionError::NotConnected),
+            _ => Err(SessionError::NotRunning),
         }
     }
 
     fn terminal_mut(&mut self) -> Option<&mut Terminal> {
         match &mut self.buffer {
             Buffer::Idle => None,
-            Buffer::Running(term) | Buffer::Stopped(term) => Some(term),
+            Buffer::Running(term, _) | Buffer::Stopped(term) => Some(term),
         }
     }
 
@@ -115,7 +128,7 @@ impl Session {
     pub fn terminal(&self) -> Option<&Terminal> {
         match &self.buffer {
             Buffer::Idle => None,
-            Buffer::Running(term) | Buffer::Stopped(term) => Some(term),
+            Buffer::Running(term, _) | Buffer::Stopped(term) => Some(term),
         }
     }
 }
@@ -226,8 +239,57 @@ impl SessionManager {
         if session.state() == SessionState::Running {
             return Err(SessionError::AlreadyRunning);
         }
-        session.buffer = Buffer::Running(Box::new(Terminal::new(session.options)));
+        session.buffer = Buffer::Running(Box::new(Terminal::new(session.options)), None);
         Ok(())
+    }
+
+    /// Open before replacing a stopped screen. A failed open preserves the
+    /// previous state, including the last frame and selection.
+    pub fn connect(&mut self, id: SessionId, endpoint: &Endpoint) -> Result<(), SessionError> {
+        let session = self.get_mut(id)?;
+        if session.state() == SessionState::Running {
+            return Err(SessionError::AlreadyRunning);
+        }
+        if session.protocol != endpoint.protocol() {
+            return Err(SessionError::Channel(ChannelError::InvalidEndpoint));
+        }
+        let connection =
+            Connection::open(endpoint, session.options).map_err(SessionError::Channel)?;
+        session.buffer = Buffer::Running(
+            Box::new(Terminal::new(session.options)),
+            Some(Box::new(connection)),
+        );
+        Ok(())
+    }
+
+    pub fn send(&mut self, id: SessionId, bytes: &[u8]) -> Result<(), SessionError> {
+        if let Err(error) = self.get_mut(id)?.channel()?.send(bytes) {
+            if error != ChannelError::Busy {
+                self.stop(id)?;
+            }
+            return Err(SessionError::Channel(error));
+        }
+        Ok(())
+    }
+
+    /// Feed incoming terminal data directly into the session's parser. EOF
+    /// and channel failures stop the session after any queued output.
+    pub fn poll(&mut self, id: SessionId, timeout: Duration) -> Result<SessionEvent, SessionError> {
+        match self.get_mut(id)?.channel()?.poll(timeout) {
+            Ok(Event::Pending) => Ok(SessionEvent::Pending),
+            Ok(Event::Data(bytes)) => {
+                self.feed(id, &bytes)?;
+                Ok(SessionEvent::Output(bytes.len()))
+            }
+            Ok(Event::Closed(code)) => {
+                self.stop(id)?;
+                Ok(SessionEvent::Closed(code))
+            }
+            Err(error) => {
+                self.stop(id)?;
+                Err(SessionError::Channel(error))
+            }
+        }
     }
 
     pub fn stop(&mut self, id: SessionId) -> Result<(), SessionError> {
@@ -235,14 +297,14 @@ impl SessionManager {
         if session.state() != SessionState::Running {
             return Err(SessionError::NotRunning);
         }
-        if let Buffer::Running(term) = std::mem::replace(&mut session.buffer, Buffer::Idle) {
+        if let Buffer::Running(term, _) = std::mem::replace(&mut session.buffer, Buffer::Idle) {
             session.buffer = Buffer::Stopped(term);
         }
         Ok(())
     }
 
     pub fn feed(&mut self, id: SessionId, bytes: &[u8]) -> Result<(), SessionError> {
-        let Buffer::Running(term) = &mut self.get_mut(id)?.buffer else {
+        let Buffer::Running(term, _) = &mut self.get_mut(id)?.buffer else {
             return Err(SessionError::NotRunning);
         };
         term.feed(bytes);
@@ -264,16 +326,21 @@ impl SessionManager {
         rows: usize,
     ) -> Result<(), SessionError> {
         let session = self.get_mut(id)?;
-        session.options = if let Some(term) = session.terminal_mut() {
+        let next = session
+            .options
+            .resized(columns, rows)
+            .map_err(|_| SessionError::InvalidSize)?;
+        if session.is_connected() {
+            if let Err(error) = session.channel()?.resize(next) {
+                self.stop(id)?;
+                return Err(SessionError::Channel(error));
+            }
+        }
+        if let Some(term) = session.terminal_mut() {
             term.resize(columns, rows)
                 .map_err(|_| SessionError::InvalidSize)?;
-            term.options()
-        } else {
-            session
-                .options
-                .resized(columns, rows)
-                .map_err(|_| SessionError::InvalidSize)?
-        };
+        }
+        session.options = next;
         Ok(())
     }
 

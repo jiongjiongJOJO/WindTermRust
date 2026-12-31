@@ -199,3 +199,146 @@ fn saved_selection_reloads_and_existing_file_is_preserved() {
     assert_eq!(saved.theme(), &Theme::DAY);
     assert_eq!(saved.sessions().len(), 2);
 }
+
+#[test]
+fn live_profiles_round_trip_and_stay_idle_until_explicitly_opened() {
+    use windterm_protocol::Endpoint;
+
+    let config = Config::from_toml(
+        r#"
+        [[sessions]]
+        name = "local"
+        protocol = "shell"
+        connection = { program = "custom-shell" }
+
+        [[sessions]]
+        name = "remote"
+        protocol = "ssh"
+        connection = { host = "test-host" }
+
+        [[sessions]]
+        name = "files"
+        protocol = "sftp"
+        connection = { host = "::1", port = 2222 }
+
+        [[sessions]]
+        name = "nvt"
+        protocol = "telnet"
+        connection = { host = "localhost" }
+
+        [[sessions]]
+        name = "stream"
+        protocol = "tcp"
+        connection = { host = "127.0.0.1", port = 7890 }
+
+        [[sessions]]
+        name = "device"
+        protocol = "serial"
+        connection = { device = "port-1" }
+    "#,
+    )
+    .unwrap();
+    assert!(!format!("{config:?}").contains("test-host"));
+    let saved = config.to_toml().unwrap();
+    let config = Config::from_toml(&saved).unwrap();
+    assert_eq!(config.to_toml().unwrap(), saved);
+    let p = config.sessions();
+    assert!(matches!(
+        p[0].endpoint(),
+        Ok(Endpoint::Shell {
+            program: Some(_),
+            ..
+        })
+    ));
+    assert!(matches!(
+        p[1].endpoint(),
+        Ok(Endpoint::Ssh { port: None, .. })
+    ));
+    assert!(matches!(
+        p[2].endpoint(),
+        Ok(Endpoint::Sftp {
+            port: Some(2222),
+            ..
+        })
+    ));
+    assert!(matches!(
+        p[3].endpoint(),
+        Ok(Endpoint::Telnet { port: 23, .. })
+    ));
+    assert!(matches!(
+        p[4].endpoint(),
+        Ok(Endpoint::Tcp { port: 7890, .. })
+    ));
+    assert!(matches!(
+        p[5].endpoint(),
+        Ok(Endpoint::Serial {
+            baud_rate: 115200,
+            ..
+        })
+    ));
+    assert!(
+        config
+            .create_profiles()
+            .unwrap()
+            .iter()
+            .all(|s| s.state() == SessionState::Idle)
+    );
+    assert!(
+        config
+            .create_sessions()
+            .unwrap()
+            .iter()
+            .all(|s| !s.is_connected())
+    );
+}
+
+#[test]
+fn incompatible_or_incomplete_targets_fail_without_echoing_fields() {
+    for (protocol, fields) in [
+        ("tcp", "host = 'example'"),
+        ("tcp", "host = 'example', port = 0"),
+        ("telnet", "host = 'example', baud_rate = 9600"),
+        ("ssh", "host = '-example'"),
+        ("sftp", "host = 'example:path'"),
+        ("serial", "device = 'example', baud_rate = 0"),
+        ("shell", "host = 'example'"),
+        ("tmux", "program = 'example'"),
+    ] {
+        let config = format!(
+            "[[sessions]]\nname = 'a'\nprotocol = '{protocol}'\nconnection = {{ {fields} }}"
+        );
+        let error = Config::from_toml(&config).unwrap_err();
+        assert_eq!(error, ConfigError::InvalidConnection);
+        assert!(!error.to_string().contains("example"));
+    }
+    let config = Config::from_toml("[[sessions]]\nname='a'\nprotocol='ssh'").unwrap();
+    assert!(matches!(
+        config.sessions()[0].endpoint(),
+        Err(ConfigError::InvalidConnection)
+    ));
+}
+
+#[test]
+fn live_example_covers_every_channel_without_opening_any() {
+    let config = Config::from_toml(include_str!("../../../examples/live.toml")).unwrap();
+    let profiles = config.create_profiles().unwrap();
+    let mut protocols = Vec::new();
+    for profile in config.sessions() {
+        let target = profile.endpoint().unwrap();
+        assert_eq!(profile.protocol, target.protocol());
+        let session = profiles.get(profiles.find(&profile.name).unwrap()).unwrap();
+        assert!(!session.is_connected());
+        protocols.push(target.protocol());
+    }
+    assert_eq!(
+        protocols,
+        [
+            Protocol::Shell,
+            Protocol::Ssh,
+            Protocol::Sftp,
+            Protocol::Telnet,
+            Protocol::Tcp,
+            Protocol::Serial
+        ]
+    );
+}

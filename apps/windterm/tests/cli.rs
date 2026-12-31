@@ -62,3 +62,29 @@ fn failures_do_not_echo_arguments_or_produce_snapshots() {
         );
     }
 }
+
+#[test]
+fn live_mode_is_explicit_and_requires_a_terminal() {
+    for args in [
+        &["--connect"][..],
+        &["--html", "--connect"],
+        &["--connect", "--html"],
+        &["--connect", "--config", SAMPLE, "--session", "monitor"],
+    ] {
+        let output = snapshot(args, b"");
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+    }
+    let profile = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(
+        profile.path(),
+        "[[sessions]]\nname='test'\nprotocol='shell'\nconnection={program='missing-example'}",
+    )
+    .unwrap();
+    let out = snapshot(
+        &["--config", profile.path().to_str().unwrap()],
+        b"still offline",
+    );
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"still offline\n");
+}

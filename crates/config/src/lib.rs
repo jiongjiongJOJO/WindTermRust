@@ -12,7 +12,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use theme::ThemeSpec;
-use windterm_session::{Protocol, SessionError, SessionManager};
+use windterm_protocol::{Endpoint, Protocol};
+use windterm_session::{SessionError, SessionManager};
 use windterm_terminal::TerminalOptions;
 
 pub use theme::{ResolvedColors, Theme};
@@ -25,6 +26,7 @@ pub enum ConfigError {
     TooLarge,
     InvalidToml,
     InvalidTerminalSize,
+    InvalidConnection,
     InvalidTheme,
     UnknownTheme,
     Session(SessionError),
@@ -49,6 +51,7 @@ impl fmt::Display for ConfigError {
             Self::Io(kind) => write!(f, "configuration I/O error ({kind})"),
             Self::TooLarge => f.write_str("configuration exceeds 1 MiB"),
             Self::InvalidToml => f.write_str("invalid TOML or unsupported configuration field"),
+            Self::InvalidConnection => f.write_str("missing or invalid connection settings"),
             Self::InvalidTerminalSize => f.write_str("invalid terminal dimensions or history size"),
             Self::InvalidTheme => f.write_str("invalid theme name or color"),
             Self::UnknownTheme => f.write_str("unknown theme"),
@@ -86,6 +89,74 @@ pub struct SessionProfile {
     pub protocol: Protocol,
     #[serde(default = "enabled")]
     pub startup: bool,
+    connection: Option<ConnectionSpec>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ConnectionSpec {
+    host: Option<String>,
+    port: Option<u16>,
+    program: Option<String>,
+    device: Option<String>,
+    baud_rate: Option<u32>,
+}
+
+impl fmt::Debug for ConnectionSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ConnectionSpec { .. }")
+    }
+}
+
+impl SessionProfile {
+    /// Offline profiles need no target. All live targets except the default
+    /// local shell must be explicitly supplied.
+    pub fn endpoint(&self) -> Result<Endpoint, ConfigError> {
+        let Some(spec) = &self.connection else {
+            return match self.protocol {
+                Protocol::Shell => Ok(Endpoint::shell()),
+                _ => Err(ConfigError::InvalidConnection),
+            };
+        };
+        let endpoint = match (
+            self.protocol,
+            &spec.host,
+            spec.port,
+            &spec.program,
+            &spec.device,
+            spec.baud_rate,
+        ) {
+            (Protocol::Shell, None, None, program, None, None) => Endpoint::Shell {
+                program: program.as_ref().map(Into::into),
+                args: Vec::new(),
+            },
+            (Protocol::Serial, None, None, None, Some(device), baud_rate) => Endpoint::Serial {
+                device: device.clone(),
+                baud_rate: baud_rate.unwrap_or(115200),
+            },
+            (protocol, Some(host), port, None, None, None) => {
+                let host = host.clone();
+                match protocol {
+                    Protocol::Ssh => Endpoint::Ssh { host, port },
+                    Protocol::Sftp => Endpoint::Sftp { host, port },
+                    Protocol::Telnet => Endpoint::Telnet {
+                        host,
+                        port: port.unwrap_or(23),
+                    },
+                    Protocol::Tcp => Endpoint::Tcp {
+                        host,
+                        port: port.ok_or(ConfigError::InvalidConnection)?,
+                    },
+                    _ => return Err(ConfigError::InvalidConnection),
+                }
+            }
+            _ => return Err(ConfigError::InvalidConnection),
+        };
+        endpoint
+            .validate()
+            .map_err(|_| ConfigError::InvalidConnection)?;
+        Ok(endpoint)
+    }
 }
 
 fn enabled() -> bool {
@@ -111,6 +182,7 @@ impl Default for FileConfig {
                 name: "local".into(),
                 protocol: Protocol::Shell,
                 startup: true,
+                connection: None,
             }],
         }
     }
@@ -195,7 +267,7 @@ impl Config {
             themes,
         };
         // Validate profiles before allocating any grids, using the manager's naming rules.
-        config.profiles()?;
+        config.create_profiles()?;
         Ok(config)
     }
 
@@ -229,9 +301,13 @@ impl Config {
         &self.file.sessions
     }
 
-    fn profiles(&self) -> Result<SessionManager, ConfigError> {
+    /// Create idle sessions without opening transports or allocating grids.
+    pub fn create_profiles(&self) -> Result<SessionManager, ConfigError> {
         let mut manager = SessionManager::new(self.terminal);
         for profile in &self.file.sessions {
+            if profile.connection.is_some() {
+                profile.endpoint()?;
+            }
             manager.create(&profile.name, profile.protocol)?;
         }
         Ok(manager)
@@ -239,7 +315,7 @@ impl Config {
 
     /// Start enabled profiles in file order and focus the first one.
     pub fn create_sessions(&self) -> Result<SessionManager, ConfigError> {
-        let mut manager = self.profiles()?;
+        let mut manager = self.create_profiles()?;
         let mut selected = false;
         for profile in self.sessions().iter().filter(|p| p.startup) {
             let id = manager.find(&profile.name).ok_or(SessionError::NotFound)?;

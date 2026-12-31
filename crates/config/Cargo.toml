@@ -11,5 +11,6 @@ workspace = true
 [dependencies]
 serde.workspace = true
 toml.workspace = true
+windterm-protocol.workspace = true
 windterm-session.workspace = true
 windterm-terminal.workspace = true

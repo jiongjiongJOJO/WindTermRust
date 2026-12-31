@@ -9,6 +9,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+crossterm.workspace = true
+windterm-protocol.workspace = true
 windterm-config.workspace = true
 windterm-session.workspace = true
 windterm-terminal.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

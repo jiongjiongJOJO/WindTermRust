@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/terminal", "crates/session", "crates/config", "apps/windterm"]
+members = ["crates/terminal", "crates/protocol", "crates/session", "crates/config", "apps/windterm"]
 resolver = "3"
 
 [workspace.package]
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 windterm-terminal = { path = "crates/terminal" }
+windterm-protocol = { path = "crates/protocol" }
 windterm-session = { path = "crates/session" }
 windterm-config = { path = "crates/config" }
 serde = { version = "1", features = ["derive"] }
@@ -17,6 +18,10 @@ toml = "1"
 unicode-segmentation = "1.12"
 unicode-width = "0.2"
 vte = { version = "0.15", default-features = false }
+portable-pty = "0.9"
+serialport = { version = "4", default-features = false }
+crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "bracketed-paste"] }
+tempfile = "3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
