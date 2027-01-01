@@ -3,6 +3,21 @@ use vte::{Params, Perform};
 use crate::{CursorShape, MouseTracking, State};
 
 impl State {
+    // Batch printable runs only after VTE has classified the bytes. Flush
+    // before any control action, non-ASCII glyph or externally visible frame.
+    pub(crate) fn flush_ascii(&mut self) {
+        if !self.ascii.is_empty() {
+            self.screen.print_ascii(&self.ascii, self.modes);
+            self.ascii.clear();
+        }
+    }
+
+    fn reply(&mut self, bytes: &[u8]) {
+        if self.replies.len() + bytes.len() <= 4096 {
+            self.replies.extend_from_slice(bytes);
+        }
+    }
+
     fn home(&mut self) {
         let row = if self.modes.origin {
             self.screen.margins.start
@@ -63,7 +78,23 @@ impl State {
 }
 
 impl Perform for State {
+    fn hook(&mut self, params: &Params, intermediates: &[u8], ignore: bool, action: char) {
+        self.decscl_query =
+            if !ignore && intermediates == b"$" && action == 'q' && params.iter().eq([&[0][..]]) {
+                Some(b"\"p")
+            } else {
+                None
+            };
+    }
+
+    fn put(&mut self, byte: u8) {
+        self.decscl_query = self
+            .decscl_query
+            .and_then(|rest| rest.strip_prefix(&[byte]));
+    }
+
     fn print(&mut self, ch: char) {
+        self.decscl_query = None;
         if !ch.is_control() {
             let glyph = if self.line_drawing[self.active_charset] {
                 dec_graphic(ch)
@@ -75,11 +106,21 @@ impl Perform for State {
                     text.push(glyph);
                 }
             }
-            self.screen.print(glyph, self.modes);
+            if glyph.is_ascii() {
+                self.ascii.push(glyph);
+                if self.ascii.len() == 4096 {
+                    self.flush_ascii();
+                }
+            } else {
+                self.flush_ascii();
+                self.screen.print(glyph, self.modes);
+            }
         }
     }
 
     fn execute(&mut self, byte: u8) {
+        self.decscl_query = None;
+        self.flush_ascii();
         if let Some(text) = &mut self.transcript {
             match byte {
                 b'\t' => text.push('\t'),
@@ -105,6 +146,9 @@ impl Perform for State {
     }
 
     fn esc_dispatch(&mut self, intermediates: &[u8], ignore: bool, byte: u8) {
+        self.flush_ascii();
+        // VTE calls unhook on cancellation too. Wait for the complete ESC \.
+        let report_level = matches!(self.decscl_query.take(), Some([]));
         if ignore {
             return;
         }
@@ -113,10 +157,26 @@ impl Perform for State {
                 self.line_drawing[usize::from(*slot == b')')] = byte == b'0';
                 return;
             }
+            [b'#'] if byte == b'8' => {
+                let cols = self.screen.columns();
+                let fill = "E".repeat(cols);
+                for row in &mut self.screen.rows {
+                    row.ascii(0, &fill, self.screen.style);
+                }
+                self.screen.damage(0..self.screen.rows.len());
+                self.home();
+                return;
+            }
             [] => {}
             _ => return,
         }
         match byte {
+            b'\\' if report_level => {
+                if let Some(reply) = self.screen.options.kind.conformance_report() {
+                    self.reply(reply);
+                }
+            }
+            b'Z' => self.reply(self.screen.options.kind.attributes()),
             b'7' => self.screen.save_cursor(),
             b'8' => self.screen.restore_cursor(),
             b'D' => self.screen.line_feed(),
@@ -137,6 +197,7 @@ impl Perform for State {
     }
 
     fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
+        self.decscl_query = None;
         // Only titles are interpreted. No clipboard, process or filesystem effects.
         if let [b"0" | b"2", parts @ ..] = params {
             let bytes = parts.join(&b';');
@@ -149,6 +210,8 @@ impl Perform for State {
     }
 
     fn csi_dispatch(&mut self, params: &Params, intermediates: &[u8], ignore: bool, action: char) {
+        self.decscl_query = None;
+        self.flush_ascii();
         if ignore {
             return;
         }
@@ -167,6 +230,29 @@ impl Perform for State {
                 _ => return,
             };
             self.modes.cursor_blink = matches!(kind, 0 | 1 | 3 | 5);
+            return;
+        }
+        let parameter = params.iter().next().map_or(0, |item| item[0]);
+        if action == 'n' && matches!(intermediates, [] | [b'?']) {
+            match parameter {
+                5 if intermediates.is_empty() => self.reply(b"\x1b[0n"),
+                6 => {
+                    let cursor = self.screen.cursor;
+                    let origin = if self.modes.origin {
+                        self.screen.margins.start
+                    } else {
+                        0
+                    };
+                    let prefix = if intermediates.is_empty() { "" } else { "?" };
+                    let (row, col) = (cursor.row.saturating_sub(origin) + 1, cursor.column + 1);
+                    self.reply(format!("\x1b[{prefix}{row};{col}R").as_bytes());
+                }
+                _ => {}
+            }
+            return;
+        }
+        if action == 'c' && parameter == 0 && intermediates.is_empty() {
+            self.reply(self.screen.options.kind.attributes());
             return;
         }
         if !intermediates.is_empty() {
@@ -231,7 +317,13 @@ impl Perform for State {
             }
             'S' => screen.scroll_up(screen.margins.clone(), count, true),
             'T' => screen.scroll_down(screen.margins.clone(), count),
-            'm' => screen.style.sgr(params),
+            'm' => {
+                screen.style.sgr(params);
+                if screen.options.kind.monochrome() {
+                    screen.style.foreground = crate::Color::Default;
+                    screen.style.background = crate::Color::Default;
+                }
+            }
             'r' => {
                 let bottom = if second == 0 { rows } else { second };
                 if count < bottom && bottom <= rows {

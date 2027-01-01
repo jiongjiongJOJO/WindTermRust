@@ -19,6 +19,23 @@ pub enum QuickAction {
     NextPane,
     CloseTab,
     Follow,
+    Palette,
+    Sessions,
+    Tabs,
+    CloseRight,
+    TabColor,
+    Theme,
+    Language,
+    Focus,
+    LocalInput,
+    Sync,
+    Sender,
+    Shell,
+    Pair,
+    Lock,
+    WebSearch,
+    SearchAll,
+    Reconnect,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -27,6 +44,15 @@ pub struct WorkbenchSettings {
     pub quick_bar: Vec<QuickAction>,
     pub timestamps: bool,
     pub layout_file: Option<PathBuf>,
+    pub choose_sessions: bool,
+    pub language: String,
+    pub delimiters: String,
+    pub copy_on_select: bool,
+    pub right_paste: bool,
+    pub middle_paste: bool,
+    pub hide_pointer: bool,
+    pub opacity: u8,
+    pub snippets: Vec<String>,
 }
 
 impl Default for WorkbenchSettings {
@@ -38,13 +64,38 @@ impl Default for WorkbenchSettings {
             ],
             timestamps: false,
             layout_file: None,
+            choose_sessions: false,
+            language: "en".into(),
+            delimiters: "()[]{}".into(),
+            copy_on_select: false,
+            right_paste: false,
+            middle_paste: false,
+            hide_pointer: true,
+            opacity: 100,
+            snippets: Vec::new(),
         }
     }
 }
 
 impl WorkbenchSettings {
     pub(super) fn valid(&self) -> bool {
-        self.quick_bar.len() <= 12
+        self.language.len() <= 32
+            && self
+                .language
+                .chars()
+                .all(|ch| ch.is_ascii_alphabetic() || ch == '-')
+            && (20..=100).contains(&self.opacity)
+            && self.delimiters.chars().count() <= 64
+            && self.delimiters.chars().count() % 2 == 0
+            && self.delimiters.chars().collect::<BTreeSet<_>>().len()
+                == self.delimiters.chars().count()
+            && !self.delimiters.chars().any(char::is_control)
+            && self.snippets.len() <= 128
+            && self
+                .snippets
+                .iter()
+                .all(|s| s.len() <= 1024 && !s.chars().any(char::is_control))
+            && self.quick_bar.len() <= 12
             && self.quick_bar.iter().collect::<BTreeSet<_>>().len() == self.quick_bar.len()
             && self
                 .layout_file

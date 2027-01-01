@@ -25,7 +25,17 @@ pub enum RemoteSftpOperation {
     Download { remote: PathBuf, local: PathBuf },
     Rename { from: PathBuf, to: PathBuf },
     Remove { remote: PathBuf },
+    RemoveDirectory { remote: PathBuf },
     MakeDirectory { remote: PathBuf },
+}
+
+/// OpenSSH scp (modern SFTP transport) can carry file data while the
+/// directory, size verification and publication operations stay in SFTP.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TransferMethod {
+    #[default]
+    Sftp,
+    Scp,
 }
 
 /// One validated destination. No process starts until a request is executed.
@@ -33,11 +43,12 @@ pub enum RemoteSftpOperation {
 pub struct SftpClient {
     program: OsString,
     args: Vec<OsString>,
+    method: TransferMethod,
 }
 
 impl SftpClient {
     pub fn new(endpoint: &Endpoint) -> Result<Self, FileBrowserError> {
-        let Endpoint::Sftp { host, port } = endpoint else {
+        let (Endpoint::Sftp { host, port } | Endpoint::Ssh { host, port }) = endpoint else {
             return Err(FileBrowserError::UnsupportedEndpoint);
         };
         endpoint
@@ -67,6 +78,72 @@ impl SftpClient {
         Ok(Self {
             program: "sftp".into(),
             args,
+            method: TransferMethod::Sftp,
+        })
+    }
+
+    pub fn with_method(mut self, method: TransferMethod) -> Self {
+        self.method = method;
+        self
+    }
+
+    pub fn method(&self) -> TransferMethod {
+        self.method
+    }
+
+    pub(crate) fn payload(
+        &self,
+        op: RemoteSftpOperation,
+    ) -> Result<RemoteSftpCommand, FileBrowserError> {
+        if self.method == TransferMethod::Sftp {
+            return self.command(op);
+        }
+        use RemoteSftpOperation::*;
+        let (local, remote, upload) = match op {
+            Upload { local, remote } => (local, remote, true),
+            Download { remote, local } => (local, remote, false),
+            _ => return Err(FileBrowserError::InvalidPath),
+        };
+        // Derive the same destination and options, excluding the batch input.
+        // Neither argument is interpolated into a command line.
+        let mut args = self.args.clone();
+        let batch = args
+            .iter()
+            .position(|a| a == "-b")
+            .ok_or(FileBrowserError::UnsupportedEndpoint)?;
+        args.drain(batch..=batch + 1);
+        let host = args.pop().ok_or(FileBrowserError::UnsupportedEndpoint)?;
+        let host = host.to_str().ok_or(FileBrowserError::InvalidPath)?;
+        let path = remote.to_str().ok_or(FileBrowserError::InvalidPath)?;
+        if path.is_empty() || path.chars().any(char::is_control) {
+            return Err(FileBrowserError::InvalidPath);
+        }
+        #[cfg(windows)]
+        let path = &path.replace('\\', "/");
+        let mut target = format!("{host}:");
+        if path.starts_with('~') {
+            target.push_str("./");
+        }
+        for ch in path.chars() {
+            // Only the remote source goes through the scp client's glob expansion.
+            if !upload && matches!(ch, '*' | '?' | '[' | ']' | '\\') {
+                target.push('\\');
+            }
+            target.push(ch);
+        }
+        args.extend(["-B".into(), "--".into()]);
+        let mut paths = [local.into_os_string(), target.into()];
+        if !upload {
+            paths.reverse();
+        }
+        args.extend(paths);
+        Ok(RemoteSftpCommand {
+            client: Self {
+                program: "scp".into(),
+                args,
+                method: self.method,
+            },
+            script: Vec::new(),
         })
     }
 
@@ -104,6 +181,7 @@ impl SftpClient {
             }
             Rename { from, to } => format!("rename {} {}\n", quote_path(&from)?, quote_path(&to)?),
             Remove { remote } => format!("rm {}\n", quote_path(&remote)?),
+            RemoveDirectory { remote } => format!("rmdir {}\n", quote_path(&remote)?),
             MakeDirectory { remote } => format!("mkdir {}\n", quote_path(&remote)?),
         };
         self.batch(script)
@@ -153,6 +231,11 @@ impl RemoteSftpCommand {
     pub(crate) fn then(mut self, next: &Self) -> Self {
         self.script.extend_from_slice(next.script());
         self
+    }
+
+    /// Execute a validated operation and discard the client's raw output.
+    pub fn execute(&self) -> Result<(), FileBrowserError> {
+        self.run(Some(REQUEST_TIMEOUT), || Ok(())).map(drop)
     }
 
     pub(crate) fn run(
@@ -298,7 +381,9 @@ pub(crate) fn parse_row(mut line: &str) -> Result<(FileKind, u64, &str), FileBro
 
 // An upload must not create an entry that breaks the next directory refresh.
 pub(crate) fn listable_name(name: &str) -> bool {
-    !name.contains(['/', '\\'])
+    !name.is_empty()
+        && !name.chars().any(char::is_control)
+        && !name.contains(['/', '\\'])
         && !(cfg!(windows) && name.contains(':'))
         && Path::new(name).file_name() == Some(OsStr::new(name))
 }

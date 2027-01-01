@@ -1,10 +1,27 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use windterm_terminal::{Terminal, TerminalOptions};
-use windterm_workbench::{TerminalView, outline, search, utc_time};
+use windterm_workbench::{TerminalView, matching_pair, outline, search, utc_time};
 
 fn terminal(rows: usize, history: usize) -> Terminal {
     Terminal::new(TerminalOptions::new(32, rows, history).unwrap())
+}
+
+#[test]
+fn matching_prefers_the_cursor_and_tracks_nested_pairs_across_history() {
+    let mut term = terminal(2, 4);
+    term.feed("界()「\r\n(inner)\r\nend」".as_bytes());
+    let [close, open] = matching_pair(term.screen(), "()「」").unwrap();
+    assert_eq!((close.line, close.column), (2, 3));
+    assert_eq!((open.line, open.column), (0, 4));
+
+    // The cursor is on ')' and immediately after '('. Prefer the closing one.
+    term.feed(b"\x1b[1;1H()\x1b[D");
+    let [here, other] = matching_pair(term.screen(), "()").unwrap();
+    assert_eq!((here.column, other.column), (1, 0));
+
+    term.feed(b"\r([)]");
+    assert!(matching_pair(term.screen(), "()[]").is_none());
 }
 
 #[test]

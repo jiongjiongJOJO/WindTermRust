@@ -208,3 +208,94 @@ impl TerminalView {
         lines
     }
 }
+
+/// Find a matching delimiter at or immediately before the cursor. A stack of
+/// expected closing characters prevents crossing pairs from matching.
+pub fn matching_pair(screen: &Screen, delimiters: &str) -> Option<[SearchHit; 2]> {
+    let chars: Vec<char> = delimiters.chars().collect();
+    if chars.len() > 64 || chars.len() % 2 != 0 {
+        return None;
+    }
+    let cursor = screen.cursor();
+    let row = screen.line_range().end - screen.rows().len() as u64 + cursor.row as u64;
+    let text = screen.line(row)?.text();
+    let at = text.char_indices().rfind(|&(i, c)| {
+        chars.contains(&c)
+            && (text[..i].width() == cursor.column
+                || text[..i + c.len_utf8()].width() == cursor.column)
+    })?;
+    let first = SearchHit {
+        line: row,
+        column: text[..at.0].width(),
+        bytes: at.0..at.0 + at.1.len_utf8(),
+    };
+    let index = chars.iter().position(|c| *c == at.1)?;
+    let backwards = index % 2 == 1;
+    let range = screen.line_range();
+    let mut stack = vec![chars[index ^ 1]];
+    let mut line = row;
+    loop {
+        let text = screen.line(line)?.text();
+        let mut indices = text.char_indices();
+        while let Some((i, ch)) = if backwards {
+            indices.next_back()
+        } else {
+            indices.next()
+        } {
+            if line == row && (if backwards { i >= at.0 } else { i <= at.0 }) {
+                continue;
+            }
+            let Some(index) = chars.iter().position(|&c| c == ch) else {
+                continue;
+            };
+            if (index % 2 == 1) == backwards {
+                stack.push(chars[index ^ 1]);
+            } else if stack.pop()? != ch {
+                return None;
+            } else if stack.is_empty() {
+                return Some([
+                    first,
+                    SearchHit {
+                        line,
+                        column: text[..i].width(),
+                        bytes: i..i + ch.len_utf8(),
+                    },
+                ]);
+            }
+        }
+        line = if backwards {
+            line.checked_sub(1)?
+        } else {
+            line + 1
+        };
+        if !range.contains(&line) {
+            return None;
+        }
+    }
+}
+
+/// Construct a URL only. Opening it is a separate, explicit UI action.
+pub fn search_url(provider: usize, text: &str) -> Option<String> {
+    use std::fmt::Write;
+    if text.trim().is_empty() || text.len() > 2048 {
+        return None;
+    }
+    let mut url = [
+        "https://www.google.com/search?q=",
+        "https://www.bing.com/search?q=",
+        "https://github.com/search?q=",
+        "https://stackoverflow.com/search?q=",
+        "https://en.wikipedia.org/w/index.php?search=",
+        "https://duckduckgo.com/?q=",
+    ]
+    .get(provider)?
+    .to_string();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            write!(url, "%{byte:02X}").unwrap();
+        }
+    }
+    Some(url)
+}

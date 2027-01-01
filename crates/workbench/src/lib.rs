@@ -13,11 +13,13 @@ mod sftp;
 mod transfer;
 mod tree;
 
-pub use content::{SearchHit, TerminalView, outline, search, utc_time};
-pub use explorer::{ExplorerAction, ExplorerPanel, ExplorerSide};
+pub use content::{SearchHit, TerminalView, matching_pair, outline, search, search_url, utc_time};
+pub use explorer::{ExplorerAction, ExplorerPanel, ExplorerSide, FileEdit};
 pub use files::{FileBrowserError, FileEntry, FileKind, LocalFileBrowser};
 pub use layout::{Direction, LayoutError, PaneArea, PaneId, Tab, TabId, WorkbenchLayout};
 pub use quick_connect::{QuickConnectError, QuickConnectRequest};
-pub use sftp::{RemoteSftpCommand, RemoteSftpOperation, SftpClient};
-pub use transfer::{TransferDirection, TransferProgress, TransferState, TransferTask};
+pub use sftp::{RemoteSftpCommand, RemoteSftpOperation, SftpClient, TransferMethod};
+pub use transfer::{
+    ConflictPolicy, Modem, TransferDirection, TransferProgress, TransferState, TransferTask,
+};
 pub use tree::{NodeId, SessionTree, TreeError, TreeItem};

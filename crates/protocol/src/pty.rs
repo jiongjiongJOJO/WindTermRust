@@ -27,7 +27,17 @@ fn size(options: TerminalOptions) -> PtySize {
 }
 
 fn command(endpoint: &Endpoint) -> Result<CommandBuilder, Error> {
-    let mut command = match endpoint {
+    let command = match endpoint {
+        Endpoint::Tmux { name } => {
+            let mut cmd = CommandBuilder::new("tmux");
+            cmd.args(["new-session", "-A", "-s", name]);
+            cmd
+        }
+        Endpoint::Custom { program, args } => {
+            let mut cmd = CommandBuilder::new(program);
+            cmd.args(args);
+            cmd
+        }
         Endpoint::Shell { program, args } => match program {
             Some(path) => {
                 let mut cmd = CommandBuilder::new(path);
@@ -36,7 +46,9 @@ fn command(endpoint: &Endpoint) -> Result<CommandBuilder, Error> {
             }
             None => CommandBuilder::new_default_prog(),
         },
-        Endpoint::Ssh { host, port } | Endpoint::Sftp { host, port } => {
+        Endpoint::SshConfigured { host, port, .. }
+        | Endpoint::Ssh { host, port }
+        | Endpoint::Sftp { host, port } => {
             let files = matches!(endpoint, Endpoint::Sftp { .. });
             let mut cmd = CommandBuilder::new(if files { "sftp" } else { "ssh" });
             cmd.args([
@@ -44,9 +56,13 @@ fn command(endpoint: &Endpoint) -> Result<CommandBuilder, Error> {
                 "-oBatchMode=yes",
                 "-oStrictHostKeyChecking=yes",
                 "-oConnectTimeout=10",
-                "-oClearAllForwardings=yes",
                 "-oPermitLocalCommand=no",
             ]);
+            if let Endpoint::SshConfigured { options, .. } = endpoint {
+                options.apply(&mut cmd);
+            } else {
+                cmd.arg("-oClearAllForwardings=yes");
+            }
             if !files {
                 cmd.arg("-tt");
             }
@@ -64,7 +80,6 @@ fn command(endpoint: &Endpoint) -> Result<CommandBuilder, Error> {
         }
         _ => return Err(Error::InvalidEndpoint),
     };
-    command.env("TERM", "xterm-256color");
     Ok(command)
 }
 
@@ -74,7 +89,8 @@ impl Process {
         options: TerminalOptions,
         events: SyncSender<Incoming>,
     ) -> Result<(Self, Reader), Error> {
-        let cmd = command(endpoint)?;
+        let mut cmd = command(endpoint)?;
+        cmd.env("TERM", options.terminal_type().name());
         let pair = native_pty_system()
             .openpty(size(options))
             .map_err(|_| Error::Open)?;
@@ -201,6 +217,64 @@ mod tests {
             }
             .validate(),
             Err(Error::InvalidEndpoint)
+        );
+    }
+}
+
+#[cfg(test)]
+mod routing_tests {
+    use super::*;
+    use crate::{PortForward, SshOptions};
+
+    #[test]
+    fn validated_multiplex_jump_and_loopback_forwarding_arguments() {
+        let rule = PortForward {
+            listen: 2222,
+            host: "::1".into(),
+            port: 23,
+        };
+        let mut options = SshOptions {
+            multiplex: true,
+            x11: true,
+            jump: vec!["first".into(), "second".into()],
+            local: vec![rule.clone()],
+            remote: vec![rule],
+            dynamic: vec![1080],
+            ..Default::default()
+        };
+        let endpoint = |options| Endpoint::SshConfigured {
+            host: "test.invalid".into(),
+            port: None,
+            options: Box::new(options),
+        };
+        let ep = endpoint(options.clone());
+        ep.validate().unwrap();
+        let cmd = command(&ep).unwrap();
+        let args: Vec<_> = cmd.get_argv().iter().map(|a| a.to_str().unwrap()).collect();
+        for flag in [
+            "-X",
+            "-L",
+            "-R",
+            "-D",
+            "-J",
+            "first,second",
+            "127.0.0.1:2222:[::1]:23",
+            "-oControlMaster=auto",
+        ] {
+            assert!(args.contains(&flag));
+        }
+        options.proxy_command = vec!["relay".into(), "%h".into(), "%p".into()];
+        assert!(endpoint(options.clone()).validate().is_err());
+        options.jump.clear();
+        endpoint(options.clone()).validate().unwrap();
+        options.proxy_command.push("bad;arg".into());
+        assert!(endpoint(options).validate().is_err());
+        assert!(
+            Endpoint::Tmux {
+                name: "-bad".into()
+            }
+            .validate()
+            .is_err()
         );
     }
 }

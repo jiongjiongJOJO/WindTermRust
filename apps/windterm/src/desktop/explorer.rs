@@ -7,8 +7,8 @@ use crossterm::{
     style::{Attribute, Print, SetAttribute},
 };
 use windterm_workbench::{
-    ExplorerAction, ExplorerPanel, ExplorerSide, FileBrowserError, FileKind, LocalFileBrowser,
-    SftpClient, TransferDirection, TransferState,
+    ExplorerAction, ExplorerPanel, ExplorerSide, FileBrowserError, FileEdit, FileKind,
+    LocalFileBrowser, SftpClient, TransferDirection, TransferState,
 };
 
 use super::truncate;
@@ -18,6 +18,7 @@ pub(super) struct Files {
     pub visible: bool,
     panel: Option<ExplorerPanel>,
     error: Option<FileBrowserError>,
+    prompt: Option<(FileEdit, String)>,
 }
 
 impl Files {
@@ -31,14 +32,34 @@ impl Files {
         }
     }
 
-    pub fn poll(&mut self) {
+    pub fn poll(&mut self) -> bool {
         if let Some(panel) = &mut self.panel {
+            let before = (panel.is_busy(), panel.progress(), panel.is_listing());
             panel.poll();
+            return before != (panel.is_busy(), panel.progress(), panel.is_listing());
         }
+        false
     }
 
     pub fn key(&mut self, key: KeyEvent) {
         use ExplorerAction::*;
+        if let Some((edit, name)) = &mut self.prompt {
+            match key.code {
+                KeyCode::Esc => self.prompt = None,
+                KeyCode::Enter if *edit != FileEdit::Delete || name == "yes" => {
+                    if let Some(panel) = &mut self.panel {
+                        let _ = panel.edit(*edit, name);
+                    }
+                    self.prompt = None;
+                }
+                KeyCode::Backspace => {
+                    name.pop();
+                }
+                KeyCode::Char(ch) if name.len() < 1024 && !ch.is_control() => name.push(ch),
+                _ => {}
+            }
+            return;
+        }
         if key.code == KeyCode::Esc {
             self.visible = false;
             return;
@@ -47,6 +68,20 @@ impl Files {
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
         {
+            return;
+        }
+        let edit = match key.code {
+            KeyCode::Char('n') => Some(FileEdit::CreateFile),
+            KeyCode::Char('d') => Some(FileEdit::CreateDirectory),
+            KeyCode::Char('m') => Some(FileEdit::Rename),
+            KeyCode::Char('y') => Some(FileEdit::CopyLocal),
+            KeyCode::Delete => Some(FileEdit::Delete),
+            _ => None,
+        };
+        if let Some(edit) = edit {
+            if self.panel.as_ref().is_some_and(|p| !p.is_busy()) {
+                self.prompt = Some((edit, String::new()));
+            }
             return;
         }
         let action = match key.code {
@@ -58,6 +93,9 @@ impl Files {
             KeyCode::Backspace => Parent,
             KeyCode::Tab => SwitchSide,
             KeyCode::Char('r') => Refresh,
+            KeyCode::Char(' ') => ToggleMark,
+            KeyCode::Char('p') => ToggleMethod,
+            KeyCode::Char('o') => CycleConflict,
             KeyCode::Char('c') => Copy,
             KeyCode::Char('x') => Cancel,
             _ => return,
@@ -86,11 +124,23 @@ impl Files {
             draw_side(out, panel, ExplorerSide::Local, 0, half - 1, height)?;
             draw_side(out, panel, ExplorerSide::Remote, half, cols - half, height)?;
         }
-        let status = status(panel);
+        let status = match &self.prompt {
+            Some((FileEdit::Delete, name)) => {
+                format!("Delete selected entry? Type yes and Enter   {name}")
+            }
+            Some((edit, name)) => format!("{edit:?}   {name}_    Enter confirm  Esc cancel"),
+            None if panel.has_remote() => format!(
+                "{}   [{:?} / {:?}]",
+                status(panel),
+                panel.method(),
+                panel.conflict()
+            ),
+            None => status(panel),
+        };
         let help = if panel.has_remote() {
-            "Tab side  c copy  x cancel  r refresh  Enter open  Backspace up  Esc close"
+            "Tab side  Space mark  c copy  p protocol  o conflict  x cancel  n/d new  m rename  Del delete  Esc close"
         } else {
-            "Enter open  Backspace up  r refresh  Esc close"
+            "n file  d folder  m move  y copy  Del delete  Enter open  Backspace up  r refresh  Esc close"
         };
         queue!(
             out,

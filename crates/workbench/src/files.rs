@@ -63,6 +63,7 @@ pub enum FileBrowserError {
     InvalidListing,
     ListingTooLarge,
     SftpFailed,
+    ModemFailed,
     Busy,
     Cancelled,
     AlreadyExists,
@@ -89,6 +90,7 @@ impl std::fmt::Display for FileBrowserError {
             Self::InvalidListing => "invalid SFTP listing",
             Self::ListingTooLarge => "SFTP listing too large",
             Self::SftpFailed => "SFTP operation failed",
+            Self::ModemFailed => "modem transfer interrupted or invalid frame",
             Self::Busy => "file operation in progress",
             Self::Cancelled => "file operation cancelled",
             Self::AlreadyExists => "destination already exists",
@@ -172,7 +174,9 @@ impl LocalFileBrowser {
         bytes: &[u8],
     ) -> Result<FileEntry, FileBrowserError> {
         let path = self.resolve_new(name)?;
-        File::create(&path)?.write_all(bytes)?;
+        File::create_new(&path)
+            .map_err(no_clobber)?
+            .write_all(bytes)?;
         file_entry_from_path(path).map_err(Into::into)
     }
 
@@ -181,11 +185,16 @@ impl LocalFileBrowser {
         from: impl AsRef<Path>,
         to: impl AsRef<Path>,
     ) -> Result<FileEntry, FileBrowserError> {
-        let from = self.resolve_existing(from)?;
+        let from = self.resolve_entry(from.as_ref())?;
         if from == self.root {
             return Err(FileBrowserError::OutsideRoot);
         }
         let to = self.resolve_new(to)?;
+        match fs::symlink_metadata(&to) {
+            Ok(_) => return Err(FileBrowserError::AlreadyExists),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
         fs::rename(from, &to)?;
         file_entry_from_path(to).map_err(Into::into)
     }
@@ -195,21 +204,22 @@ impl LocalFileBrowser {
         from: impl AsRef<Path>,
         to: impl AsRef<Path>,
     ) -> Result<FileEntry, FileBrowserError> {
-        let from = self.resolve_existing(from)?;
+        let (from, _) = self.resolve_upload(from.as_ref())?;
         let to = self.resolve_new(to)?;
-        if from.is_dir() {
-            return Err(FileBrowserError::InvalidPath);
-        }
-        fs::copy(from, &to)?;
+        let mut temp =
+            tempfile::NamedTempFile::new_in(to.parent().ok_or(FileBrowserError::InvalidPath)?)?;
+        io::copy(&mut File::open(from)?, &mut temp)?;
+        temp.persist_noclobber(&to)
+            .map_err(|e| no_clobber(e.error))?;
         file_entry_from_path(to).map_err(Into::into)
     }
 
     pub fn delete(&self, path: impl AsRef<Path>) -> Result<(), FileBrowserError> {
-        let path = self.resolve_existing(path)?;
+        let path = self.resolve_entry(path.as_ref())?;
         if path == self.root {
             return Err(FileBrowserError::OutsideRoot);
         }
-        if path.is_dir() {
+        if fs::symlink_metadata(&path)?.is_dir() {
             fs::remove_dir(path).map_err(|error| {
                 if error.kind() == io::ErrorKind::DirectoryNotEmpty {
                     FileBrowserError::CannotDeleteDirectory
@@ -229,6 +239,13 @@ impl LocalFileBrowser {
         } else {
             Err(FileBrowserError::OutsideRoot)
         }
+    }
+
+    // Mutating a directory entry must never dereference its final symlink.
+    fn resolve_entry(&self, path: &Path) -> Result<PathBuf, FileBrowserError> {
+        let path = self.resolve_new(path)?;
+        fs::symlink_metadata(&path)?;
+        Ok(path)
     }
 
     fn resolve_existing(&self, path: impl AsRef<Path>) -> Result<PathBuf, FileBrowserError> {
@@ -306,4 +323,12 @@ fn file_entry_from_path(path: PathBuf) -> io::Result<FileEntry> {
         kind,
         size: metadata.len(),
     })
+}
+
+fn no_clobber(error: io::Error) -> FileBrowserError {
+    if error.kind() == io::ErrorKind::AlreadyExists {
+        FileBrowserError::AlreadyExists
+    } else {
+        error.into()
+    }
 }

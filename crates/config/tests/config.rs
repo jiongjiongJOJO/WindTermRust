@@ -345,3 +345,44 @@ fn live_example_covers_every_channel_without_opening_any() {
 }
 use std::fmt::Write as _;
 
+#[test]
+fn routes_terminal_types_and_process_arguments_round_trip() {
+    use windterm_protocol::Endpoint;
+    let text = r#"
+        [terminal]
+        term = "vt520"
+        [[sessions]]
+        name = "process"
+        protocol = "custom"
+        connection = {program="adapter",args=["one two"]}
+        [[sessions]]
+        name = "mux"
+        protocol = "tmux"
+        connection = {tmux_session="work"}
+        [[sessions]]
+        name = "via"
+        protocol = "tcp"
+        connection = {host="test.invalid",port=8023,proxy={kind="http",host="localhost",port=3000}}
+        [[sessions]]
+        name = "ssh"
+        protocol = "ssh"
+        connection = {host="test.invalid",ssh={x11=true, multiplex=true,jump=["hop1","hop2"],dynamic=[1080],local=[{listen=9020,host="localhost",port=9021}]}}
+    "#;
+    let parsed = Config::from_toml(text).unwrap();
+    let restored = Config::from_toml(&parsed.to_toml().unwrap()).unwrap();
+    assert_eq!(restored.terminal().terminal_type().name(), "vt520");
+    assert!(matches!(
+        restored.sessions()[1].endpoint(),
+        Ok(Endpoint::Tmux { .. })
+    ));
+    for (find, replace) in [
+        ("vt520", "bad type"),
+        ("tmux_session=\"work\"", "tmux_session=\"-x\""),
+        ("port=3000", "port=0"),
+        ("hop1", "hop,more"),
+        ("1080", "0"),
+        ("kind=\"http\"", "kind=\"bad\""),
+    ] {
+        assert!(Config::from_toml(&text.replace(find, replace)).is_err());
+    }
+}

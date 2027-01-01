@@ -1,11 +1,14 @@
 //! Incremental VT decoding and transport-independent terminal screen state.
 //! A terminal accepts arbitrary byte chunks. All public coordinates are zero-based.
 
+mod model;
+mod packed;
 mod parser;
 mod row;
 mod screen;
 mod style;
 
+pub use model::TerminalType;
 pub use row::{Cell, CellWidth, Row};
 pub use screen::{Cursor, Screen};
 pub use style::{Color, Rgb, Style};
@@ -17,6 +20,7 @@ pub struct TerminalOptions {
     columns: usize,
     rows: usize,
     scrollback: usize,
+    kind: TerminalType,
 }
 
 impl Default for TerminalOptions {
@@ -25,6 +29,7 @@ impl Default for TerminalOptions {
             columns: 80,
             rows: 24,
             scrollback: 2000,
+            kind: TerminalType::default(),
         }
     }
 }
@@ -55,7 +60,17 @@ impl TerminalOptions {
             columns,
             rows,
             scrollback,
+            kind: TerminalType::default(),
         })
+    }
+
+    pub fn with_type(mut self, kind: TerminalType) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn terminal_type(&self) -> &TerminalType {
+        &self.kind
     }
 
     pub fn columns(self) -> usize {
@@ -71,7 +86,7 @@ impl TerminalOptions {
     }
 
     pub fn resized(self, columns: usize, rows: usize) -> Result<Self, InvalidSize> {
-        Self::new(columns, rows, self.scrollback)
+        Ok(Self::new(columns, rows, self.scrollback)?.with_type(self.kind))
     }
 }
 
@@ -140,6 +155,10 @@ struct State {
     line_drawing: [bool; 2],
     active_charset: usize,
     transcript: Option<String>,
+    ascii: String,
+    replies: Vec<u8>,
+    // Remaining bytes of the one DECRQSS selector we recognize.
+    decscl_query: Option<&'static [u8]>,
 }
 
 impl State {
@@ -152,6 +171,9 @@ impl State {
             line_drawing: [false; 2],
             active_charset: 0,
             transcript: None,
+            ascii: String::new(),
+            replies: Vec::new(),
+            decscl_query: None,
             tabs: (0..options.columns).map(|i| i % 8 == 0).collect(),
         }
     }
@@ -211,6 +233,7 @@ impl Terminal {
         let old = self.screen().cursor();
         let before = self.modes();
         self.parser.advance(&mut self.state, bytes);
+        self.state.flush_ascii();
         let new = self.screen().cursor();
         let after = self.modes();
         if old != new
@@ -229,6 +252,11 @@ impl Terminal {
     /// The caller is responsible for full redraws after external theme changes.
     pub fn take_dirty_rows(&mut self) -> Option<Range<usize>> {
         self.state.screen.dirty.take()
+    }
+
+    /// Drain bounded DA/DSR responses. Offline users never need a transport.
+    pub fn take_replies(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.state.replies)
     }
 
     pub fn screen(&self) -> &Screen {

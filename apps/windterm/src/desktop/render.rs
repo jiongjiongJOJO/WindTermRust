@@ -6,7 +6,7 @@ use std::{
 use crossterm::{
     cursor::MoveTo,
     queue,
-    style::{Attribute, Print, SetAttribute},
+    style::{Attribute, Color, Print, SetAttribute, SetBackgroundColor, SetForegroundColor},
     terminal::{Clear, ClearType},
 };
 use unicode_segmentation::UnicodeSegmentation;
@@ -14,11 +14,14 @@ use unicode_width::UnicodeWidthStr;
 use windterm_config::QuickAction;
 use windterm_workbench::{PaneArea, TabId, utc_time};
 
-use super::{Desktop, dialog::draw_hit};
+use super::{Desktop, dialog::draw_hit, menu::label};
+use windterm_config::Theme;
+use windterm_terminal::{Rgb, Row};
 
 pub(super) enum Target {
     Action(QuickAction),
     Tab(TabId),
+    Session(super::SessionId),
 }
 
 pub(super) struct Hotspot {
@@ -51,28 +54,63 @@ pub(super) fn truncate(text: &str, width: usize) -> String {
     shown
 }
 
-fn label(action: QuickAction) -> &'static str {
-    use QuickAction::*;
-    match action {
-        Search => "Find",
-        Outline => "Outline",
-        Fold => "Fold",
-        Timestamps => "Time",
-        Log => "Log",
-        Files => "Files",
-        NextTab => "Tab",
-        NextPane => "Pane",
-        CloseTab => "Close",
-        Split => "Split",
-        SplitHorizontal => "Rows",
-        Follow => "Live",
+fn color(Rgb(r, g, b): Rgb) -> Color {
+    Color::Rgb { r, g, b }
+}
+
+fn styled(
+    out: &mut impl Write,
+    row: &Row,
+    theme: &Theme,
+    columns: usize,
+    selection: Option<Range<usize>>,
+) -> io::Result<()> {
+    let mut previous = None;
+    for (index, cell) in row.cells().iter().take(columns).enumerate() {
+        let mut style = cell.style;
+        if selection.as_ref().is_some_and(|s| s.contains(&index)) {
+            style.inverse = !style.inverse;
+        }
+        if previous != Some(style) {
+            let resolved = theme.resolve(style);
+            queue!(
+                out,
+                SetAttribute(Attribute::Reset),
+                SetForegroundColor(color(resolved.foreground)),
+                SetBackgroundColor(color(resolved.background))
+            )?;
+            if style.bold {
+                queue!(out, SetAttribute(Attribute::Bold))?;
+            }
+            if style.underline {
+                queue!(out, SetAttribute(Attribute::Underlined))?;
+            }
+            if style.italic {
+                queue!(out, SetAttribute(Attribute::Italic))?;
+            }
+            previous = Some(style);
+        }
+        queue!(out, Print(cell.visible_text()))?;
     }
+    queue!(out, SetAttribute(Attribute::Reset))
 }
 
 impl Desktop<'_> {
     pub(super) fn draw(&mut self, out: &mut impl Write) -> io::Result<()> {
         let (cols, rows) = self.size;
         self.hotspots.clear();
+        let theme = self
+            .config
+            .themes()
+            .find(|(name, _)| *name == self.theme)
+            .unwrap()
+            .1;
+        queue!(
+            out,
+            SetAttribute(Attribute::Reset),
+            SetBackgroundColor(color(theme.background)),
+            SetForegroundColor(color(theme.foreground))
+        )?;
         queue!(
             out,
             Clear(ClearType::All),
@@ -87,8 +125,29 @@ impl Desktop<'_> {
             )?;
             return out.flush();
         }
+        if let Some(picker) = &self.picker {
+            picker.draw(out, cols, rows, self.zh)?;
+            return out.flush();
+        }
+        if self.locked {
+            let message = if self.zh {
+                "已锁定  Ctrl+L 解锁"
+            } else {
+                "Locked  Ctrl+L unlock"
+            };
+            queue!(
+                out,
+                MoveTo(0, rows / 2),
+                Print(truncate(message, cols.into()))
+            )?;
+            return out.flush();
+        }
+        if let Some(menu) = &self.menu {
+            menu.draw(out, cols, rows, self.zh)?;
+            return out.flush();
+        }
         let mut x = 0;
-        for tab in self.layout.tabs() {
+        for tab in self.layout.tabs().filter(|_| !self.focus) {
             let title = if self.layout.active_tab() == Some(tab.id()) {
                 format!("[{}] ", tab.title())
             } else {
@@ -96,7 +155,10 @@ impl Desktop<'_> {
             };
             let title = truncate(&title, (cols - x).into());
             let end = x + title.width() as u16;
-            queue!(out, Print(title))?;
+            let tint = tab
+                .color()
+                .map_or(color(theme.foreground), |[r, g, b]| Color::Rgb { r, g, b });
+            queue!(out, SetForegroundColor(tint), Print(title))?;
             self.hotspots.push(Hotspot {
                 x: x..end,
                 y: 0..1,
@@ -134,9 +196,16 @@ impl Desktop<'_> {
             return out.flush();
         }
         x = 0;
-        for (i, &action) in self.config.workbench().quick_bar.iter().enumerate() {
-            let button = format!("F{} {} ", i + 1, label(action));
-            let end = x + button.len() as u16;
+        for (i, &action) in self
+            .config
+            .workbench()
+            .quick_bar
+            .iter()
+            .enumerate()
+            .filter(|_| !self.focus)
+        {
+            let button = format!("F{} {} ", i + 1, label(action, self.zh));
+            let end = x + button.width() as u16;
             if end > cols {
                 break;
             }
@@ -184,6 +253,13 @@ impl Desktop<'_> {
                 } else {
                     '-'
                 };
+                if let Some(id) = item.session() {
+                    self.hotspots.push(Hotspot {
+                        x: 0..sidebar - gutter,
+                        y: i as u16 + 2..i as u16 + 3,
+                        target: Target::Session(id),
+                    });
+                }
                 let name = format!("{}{sign} {}", "  ".repeat(depth), item.name());
                 queue!(
                     out,
@@ -195,15 +271,51 @@ impl Desktop<'_> {
         for area in areas {
             self.draw_pane(out, area)?;
         }
-        let status = self.notice.unwrap_or(if self.pending.is_some() {
+        if let Some(id) = self.shell.filter(|_| self.shell_height() > 0) {
+            let y = rows - 1 - self.shell_height();
+            queue!(
+                out,
+                MoveTo(0, y),
+                SetAttribute(Attribute::Reverse),
+                Print(truncate("Shell  Esc return", cols.into())),
+                SetAttribute(Attribute::Reset)
+            )?;
+            for (i, row) in self
+                .sessions
+                .get(id)
+                .unwrap()
+                .terminal()
+                .unwrap()
+                .screen()
+                .rows()
+                .iter()
+                .take(usize::from(self.shell_height() - 1))
+                .enumerate()
+            {
+                queue!(out, MoveTo(0, y + i as u16 + 1))?;
+                styled(out, row, theme, cols.into(), None)?;
+            }
+        }
+        let editor = self.views[&id].editor.as_ref().map(super::Editor::status);
+        let status = if self.shell_open {
+            "Shell  Esc return"
+        } else if let Some(text) = &editor {
+            text
+        } else if let Some(notice) = self.notice {
+            notice
+        } else if self.sync.contains(&id) {
+            "Sync input enabled  Ctrl+P  Sync input"
+        } else if !self.pending.is_empty() {
             "Sending..."
         } else if self.sessions.get(id).unwrap().log_failed() {
             "Log write failed"
         } else if !self.views[&id].content.following() {
             "Esc live  Shift+PgUp/PgDn scroll  Ctrl+F find"
+        } else if self.zh {
+            "Ctrl+P 命令  Ctrl+E 文件  Ctrl+] 退出  Ctrl+Tab 下一页  Ctrl+S 分屏"
         } else {
-            "Ctrl+E files  Ctrl+] close  Ctrl+Tab next  Ctrl+S split  Ctrl+W close tab"
-        });
+            "Ctrl+E files  Ctrl+] close  Ctrl+P commands  Ctrl+Tab next  Ctrl+S split  Ctrl+W close tab"
+        };
         queue!(
             out,
             MoveTo(0, rows - 1),
@@ -215,7 +327,7 @@ impl Desktop<'_> {
     fn draw_pane(&mut self, out: &mut impl Write, area: PaneArea) -> io::Result<()> {
         let id = self.session(area.tab);
         let x = self.sidebar() + area.x;
-        let y = 2 + area.y;
+        let y = self.header_height() + area.y;
         let clock = self.clock_width(area);
         let start = if self.clock_in_sidebar(area) {
             x - clock
@@ -231,6 +343,17 @@ impl Desktop<'_> {
         let width = usize::from(area.width.saturating_sub(1));
         let session = self.sessions.get(id).unwrap();
         let screen = session.terminal().unwrap().screen();
+        let theme = self
+            .config
+            .themes()
+            .find(|(name, _)| *name == self.theme)
+            .unwrap()
+            .1;
+        let pair = if self.views[&id].pair {
+            windterm_workbench::matching_pair(screen, &self.config.workbench().delimiters)
+        } else {
+            None
+        };
         let view = &mut self.views.get_mut(&id).unwrap().content;
         let focus = if self.layout.active_pane() == Some(area.pane) {
             '>'
@@ -255,7 +378,6 @@ impl Desktop<'_> {
         let height = usize::from(area.height.saturating_sub(1));
         for (offset, line) in view.visible(screen, height).into_iter().enumerate() {
             let row = screen.line(line).unwrap();
-            let text = row.text();
             let mut left = columns;
             let row_y = y + offset as u16 + 1;
             if let Some(time) = row.timestamp().filter(|_| clock != 0) {
@@ -280,9 +402,28 @@ impl Desktop<'_> {
                 )?;
             }
             if let Some(hit) = view.highlight().filter(|hit| hit.line == line) {
-                draw_hit(out, &text, hit, left)?;
+                draw_hit(out, &row.text(), hit, left)?;
             } else {
-                queue!(out, Print(truncate(&text, left)))?;
+                let selection = self
+                    .selection
+                    .filter(|s| s.id == id && s.anchor != s.end)
+                    .and_then(|s| s.columns(line, columns));
+                styled(out, row, theme, left, selection)?;
+                for hit in pair
+                    .iter()
+                    .flatten()
+                    .filter(|h| h.line == line && h.column < left)
+                {
+                    if let Some(text) = row.text().get(hit.bytes.clone()) {
+                        queue!(
+                            out,
+                            MoveTo(start + clock + hit.column as u16, row_y),
+                            SetAttribute(Attribute::Reverse),
+                            Print(text),
+                            SetAttribute(Attribute::Reset)
+                        )?;
+                    }
+                }
             }
         }
         Ok(())

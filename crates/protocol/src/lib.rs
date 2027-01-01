@@ -2,7 +2,9 @@
 //! rendering independent from blocking reads and PTY writes.
 
 mod endpoint;
+mod proxy;
 mod pty;
+mod ssh;
 mod telnet;
 
 use std::{
@@ -19,8 +21,10 @@ use std::{
 };
 
 pub use endpoint::{Endpoint, Protocol};
+pub use proxy::{Proxy, ProxyKind};
 use pty::Process;
 use serialport::SerialPort;
+pub use ssh::{PortForward, SshOptions};
 use telnet::Telnet;
 use windterm_terminal::TerminalOptions;
 
@@ -107,8 +111,14 @@ impl Connection {
         endpoint.validate()?;
         let (tx, incoming) = mpsc::sync_channel(16);
         let (channel, reader): (Channel, Reader) = match endpoint {
-            Endpoint::Tcp { host, port } | Endpoint::Telnet { host, port } => {
-                let stream = connect(host, *port)?;
+            Endpoint::Tcp { host, port }
+            | Endpoint::Telnet { host, port }
+            | Endpoint::Proxied { host, port, .. } => {
+                let stream = if let Endpoint::Proxied { proxy, .. } = endpoint {
+                    proxy.open(host, *port)?
+                } else {
+                    connect(host, *port)?
+                };
                 let reader = stream.try_clone()?;
                 (Channel::Network(stream), Box::new(reader))
             }
@@ -120,7 +130,12 @@ impl Connection {
                 let reader = port.try_clone().map_err(|_| Error::Open)?;
                 (Channel::Serial(port), Box::new(reader))
             }
-            Endpoint::Shell { .. } | Endpoint::Ssh { .. } | Endpoint::Sftp { .. } => {
+            Endpoint::Tmux { .. }
+            | Endpoint::Custom { .. }
+            | Endpoint::SshConfigured { .. }
+            | Endpoint::Shell { .. }
+            | Endpoint::Ssh { .. }
+            | Endpoint::Sftp { .. } => {
                 let (process, reader) = Process::spawn(endpoint, size, tx.clone())?;
                 (Channel::Process(process), reader)
             }
@@ -140,8 +155,7 @@ impl Connection {
             reader,
             incoming,
             cancelled,
-            telnet: matches!(endpoint, Endpoint::Telnet { .. })
-                .then(|| Box::new(Telnet::new(size))),
+            telnet: (endpoint.protocol() == Protocol::Telnet).then(|| Box::new(Telnet::new(size))),
             eof: false,
         })
     }

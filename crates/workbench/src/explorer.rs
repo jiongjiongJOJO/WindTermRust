@@ -1,11 +1,13 @@
 //! Per-session explorer state. Remote navigation and transfers share a single
 //! worker slot so a late reply never changes the directory of a different job.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    FileBrowserError as Error, FileEntry, FileKind, LocalFileBrowser, SftpClient,
-    TransferDirection, TransferProgress, TransferState, TransferTask, transfer::Worker,
+    ConflictPolicy, FileBrowserError as Error, FileEntry, FileKind, LocalFileBrowser,
+    RemoteSftpOperation, SftpClient, TransferDirection, TransferMethod, TransferProgress,
+    TransferState, TransferTask, sftp::listable_name, transfer::Worker,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,13 +24,26 @@ pub enum ExplorerAction {
     Parent,
     Refresh,
     Copy,
+    ToggleMark,
+    ToggleMethod,
+    CycleConflict,
     Cancel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileEdit {
+    CreateFile,
+    CreateDirectory,
+    Rename,
+    CopyLocal,
+    Delete,
 }
 
 #[derive(Default)]
 struct Listing {
     entries: Vec<FileEntry>,
     cursor: usize,
+    marks: BTreeSet<usize>,
 }
 
 impl Listing {
@@ -41,6 +56,7 @@ impl Listing {
             .selected()
             .and_then(|old| entries.iter().position(|e| e.path() == old.path()))
             .unwrap_or(0);
+        self.marks.clear();
         self.entries = entries;
     }
 }
@@ -48,6 +64,7 @@ impl Listing {
 enum Pending {
     List(PathBuf, Worker<Vec<FileEntry>>),
     Transfer(TransferTask),
+    Edit(Worker<()>),
 }
 
 pub struct ExplorerPanel {
@@ -60,6 +77,7 @@ pub struct ExplorerPanel {
     pending: Option<Pending>,
     progress: Option<TransferProgress>,
     error: Option<Error>,
+    conflict: ConflictPolicy,
 }
 
 impl ExplorerPanel {
@@ -74,6 +92,7 @@ impl ExplorerPanel {
             pending: None,
             progress: None,
             error: None,
+            conflict: ConflictPolicy::Fail,
         };
         panel.apply(ExplorerAction::Refresh)?;
         Ok(panel)
@@ -108,6 +127,20 @@ impl ExplorerPanel {
     pub fn selection(&self, side: ExplorerSide) -> Option<usize> {
         let listing = self.listing(side);
         listing.selected().map(|_| listing.cursor)
+    }
+
+    pub fn marked(&self, side: ExplorerSide, index: usize) -> bool {
+        self.listing(side).marks.contains(&index)
+    }
+
+    pub fn method(&self) -> TransferMethod {
+        self.client
+            .as_ref()
+            .map_or(TransferMethod::Sftp, SftpClient::method)
+    }
+
+    pub fn conflict(&self) -> ConflictPolicy {
+        self.conflict
     }
 
     pub fn is_busy(&self) -> bool {
@@ -154,6 +187,7 @@ impl ExplorerPanel {
             }
             Cancel => match &self.pending {
                 Some(Pending::List(_, worker)) => worker.cancel(),
+                Some(Pending::Edit(worker)) => worker.cancel(),
                 Some(Pending::Transfer(task)) => task.cancel(),
                 None => {}
             },
@@ -200,31 +234,164 @@ impl ExplorerPanel {
                     }
                 }
             }
+            ToggleMark => {
+                let listing = match self.side {
+                    ExplorerSide::Local => &mut self.local,
+                    ExplorerSide::Remote => &mut self.remote,
+                };
+                if listing.selected().is_some() && !listing.marks.insert(listing.cursor) {
+                    listing.marks.remove(&listing.cursor);
+                }
+            }
+            ToggleMethod => {
+                let method = match self.method() {
+                    TransferMethod::Scp => TransferMethod::Sftp,
+                    TransferMethod::Sftp => TransferMethod::Scp,
+                };
+                self.client = Some(
+                    self.client
+                        .take()
+                        .ok_or(Error::UnsupportedEndpoint)?
+                        .with_method(method),
+                );
+            }
+            CycleConflict => {
+                self.conflict = match self.conflict {
+                    ConflictPolicy::Fail => ConflictPolicy::Skip,
+                    ConflictPolicy::Skip => ConflictPolicy::KeepBoth,
+                    ConflictPolicy::KeepBoth => ConflictPolicy::Fail,
+                };
+            }
             Copy => {
                 let client = self.client.as_ref().ok_or(Error::UnsupportedEndpoint)?;
                 let dir = self.remote_dir.as_ref().ok_or(Error::InvalidListing)?;
-                let file = self.listing(self.side).selected().ok_or(Error::NotFile)?;
-                if file.kind() != FileKind::File {
-                    return Err(Error::NotFile);
-                }
-                let mut task = match self.side {
-                    ExplorerSide::Local => {
-                        if self
-                            .remote
-                            .entries
-                            .iter()
-                            .any(|entry| entry.name() == file.name())
-                        {
-                            return Err(Error::AlreadyExists);
+                let listing = self.listing(self.side);
+                let files: Vec<_> = if listing.marks.is_empty() {
+                    vec![listing.selected().ok_or(Error::NotFile)?.clone()]
+                } else {
+                    listing
+                        .marks
+                        .iter()
+                        .map(|&i| listing.entries[i].clone())
+                        .collect()
+                };
+                let direction = if self.side == ExplorerSide::Local {
+                    TransferDirection::Upload
+                } else {
+                    TransferDirection::Download
+                };
+                let mut task = if files.len() == 1
+                    && files[0].kind() == FileKind::File
+                    && self.conflict == ConflictPolicy::Fail
+                {
+                    let file = &files[0];
+                    match self.side {
+                        ExplorerSide::Local => {
+                            if self
+                                .remote
+                                .entries
+                                .iter()
+                                .any(|entry| entry.name() == file.name())
+                            {
+                                return Err(Error::AlreadyExists);
+                            }
+                            client.upload(&self.browser, file.path(), dir.join(file.name()))?
                         }
-                        client.upload(&self.browser, file.path(), dir.join(file.name()))?
+                        ExplorerSide::Remote => {
+                            client.download(&self.browser, file, file.name())?
+                        }
                     }
-                    ExplorerSide::Remote => client.download(&self.browser, file, file.name())?,
+                } else {
+                    client.copy_selection(&self.browser, dir, direction, files, self.conflict)?
                 };
                 self.progress = Some(task.poll());
                 self.pending = Some(Pending::Transfer(task));
             }
         }
+        Ok(())
+    }
+
+    pub fn edit(&mut self, edit: FileEdit, name: &str) -> Result<(), Error> {
+        let result = self.apply_edit(edit, name);
+        self.error = result.err();
+        result
+    }
+
+    fn apply_edit(&mut self, edit: FileEdit, name: &str) -> Result<(), Error> {
+        use FileEdit::*;
+        if self.is_busy() {
+            return Err(Error::Busy);
+        }
+        let local_move = self.side == ExplorerSide::Local && matches!(edit, Rename | CopyLocal);
+        if edit != Delete
+            && !listable_name(name)
+            && !(local_move
+                && Path::new(name).file_name().is_some()
+                && !name.chars().any(char::is_control))
+        {
+            return Err(Error::InvalidPath);
+        }
+        self.progress = None;
+        let selected = self.listing(self.side).selected().ok_or(Error::InvalidPath);
+        if self.side == ExplorerSide::Local {
+            match edit {
+                CreateFile => {
+                    self.browser.create_file(name, b"")?;
+                }
+                CreateDirectory => {
+                    self.browser.create_dir(name)?;
+                }
+                Rename => {
+                    self.browser.rename(selected?.path(), name)?;
+                }
+                CopyLocal => {
+                    self.browser.copy(selected?.path(), name)?;
+                }
+                Delete => self.browser.delete(selected?.path())?,
+            }
+            self.local.replace(self.browser.list()?);
+            return Ok(());
+        }
+        let client = self.client.clone().ok_or(Error::UnsupportedEndpoint)?;
+        let dir = self.remote_dir.clone().ok_or(Error::InvalidListing)?;
+        let target = dir.join(name);
+        let operation = match edit {
+            CreateDirectory => RemoteSftpOperation::MakeDirectory { remote: target },
+            CreateFile => {
+                let mut task = client.create_file(target)?;
+                self.progress = Some(task.poll());
+                self.pending = Some(Pending::Transfer(task));
+                return Ok(());
+            }
+            Rename => RemoteSftpOperation::Rename {
+                from: selected?.path().into(),
+                to: target,
+            },
+            Delete => {
+                let remote = selected?.path().into();
+                if selected?.kind() == FileKind::Directory {
+                    RemoteSftpOperation::RemoveDirectory { remote }
+                } else {
+                    RemoteSftpOperation::Remove { remote }
+                }
+            }
+            CopyLocal => return Err(Error::UnsupportedEndpoint),
+        };
+        let worker = Worker::spawn(move |control| {
+            if let RemoteSftpOperation::Rename { to, .. } = &operation {
+                if client
+                    .list_with(&dir, || control.check())?
+                    .iter()
+                    .any(|e| e.path() == to)
+                {
+                    return Err(Error::AlreadyExists);
+                }
+            }
+            let command = client.command(operation)?;
+            control.finalize()?;
+            command.execute()
+        })?;
+        self.pending = Some(Pending::Edit(worker));
         Ok(())
     }
 
@@ -249,6 +416,17 @@ impl ExplorerPanel {
                     self.remote_dir = Some(path.clone());
                     self.remote.replace(entries);
                 })
+            }
+            Pending::Edit(worker) => {
+                let Some(result) = worker.poll() else { return };
+                if result.is_ok() {
+                    self.pending = None;
+                    self.error = self
+                        .load_remote(self.directory(ExplorerSide::Remote).to_owned())
+                        .err();
+                    return;
+                }
+                result
             }
             Pending::Transfer(task) => {
                 let progress = task.poll();

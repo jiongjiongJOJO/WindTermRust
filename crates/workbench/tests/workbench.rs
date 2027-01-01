@@ -1,12 +1,12 @@
 use std::fs;
 
 use tempfile::tempdir;
+use windterm_protocol::Endpoint;
 use windterm_session::{Protocol, SessionManager};
 use windterm_workbench::{
-    Direction, FileBrowserError, FileKind, LocalFileBrowser, QuickConnectError, QuickConnectRequest,
-    RemoteSftpCommand, RemoteSftpOperation, SessionTree, WorkbenchLayout,
+    Direction, FileBrowserError, FileKind, LocalFileBrowser, QuickConnectError,
+    QuickConnectRequest, RemoteSftpCommand, RemoteSftpOperation, SessionTree, WorkbenchLayout,
 };
-use windterm_protocol::Endpoint;
 
 #[test]
 fn tabs_and_splits_keep_session_state_independent() {
@@ -39,7 +39,10 @@ fn session_tree_is_ordered_and_moves_subtrees() {
     let session_node = tree
         .insert_session(folder, two, "two-copy", Protocol::Sftp)
         .unwrap_err();
-    assert_eq!(session_node, windterm_workbench::TreeError::DuplicateSession);
+    assert_eq!(
+        session_node,
+        windterm_workbench::TreeError::DuplicateSession
+    );
     let one_node = tree
         .visible()
         .into_iter()
@@ -79,7 +82,10 @@ fn local_browser_confines_operations_and_keeps_listing_deterministic() {
     browser.create_dir("dir").unwrap();
     browser.create_file("a.txt", b"one").unwrap();
     let entries = browser.list().unwrap();
-    assert_eq!(entries.iter().map(|entry| entry.name()).collect::<Vec<_>>(), ["a.txt", "b.txt", "dir"]);
+    assert_eq!(
+        entries.iter().map(|entry| entry.name()).collect::<Vec<_>>(),
+        ["a.txt", "b.txt", "dir"]
+    );
     assert_eq!(entries[0].kind(), FileKind::File);
     browser.change_dir("dir").unwrap();
     browser.create_file("nested", b"x").unwrap();
@@ -87,7 +93,10 @@ fn local_browser_confines_operations_and_keeps_listing_deterministic() {
     browser.rename("b.txt", "c.txt").unwrap();
     browser.copy("c.txt", "copy.txt").unwrap();
     browser.delete("c.txt").unwrap();
-    assert!(matches!(browser.change_dir("../../"), Err(FileBrowserError::OutsideRoot)));
+    assert!(matches!(
+        browser.change_dir("../../"),
+        Err(FileBrowserError::OutsideRoot)
+    ));
     assert_eq!(fs::read(temp.path().join("copy.txt")).unwrap(), b"two");
 }
 
@@ -108,8 +117,10 @@ fn remote_sftp_command_uses_literal_arguments_and_batch_script() {
     assert!(command.args().iter().any(|arg| arg == "-P"));
     assert_eq!(command.script(), b"rename 'old name' 'new name'\n");
     assert_eq!(
-        RemoteSftpCommand::build(&Endpoint::shell(), RemoteSftpOperation::List { remote: "/".into() }),
+        RemoteSftpCommand::build(
+            &Endpoint::shell(),
+            RemoteSftpOperation::List { remote: "/".into() }
+        ),
         Err(FileBrowserError::UnsupportedEndpoint)
     );
 }
-

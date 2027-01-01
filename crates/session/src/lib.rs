@@ -298,6 +298,10 @@ impl SessionManager {
             Ok(Event::Pending) => Ok(SessionEvent::Pending),
             Ok(Event::Data(bytes)) => {
                 self.feed(id, &bytes)?;
+                let reply = self.get_mut(id)?.terminal_mut().unwrap().take_replies();
+                if !reply.is_empty() {
+                    self.send(id, &reply)?;
+                }
                 Ok(SessionEvent::Output(bytes.len()))
             }
             Ok(Event::Closed(code)) => {

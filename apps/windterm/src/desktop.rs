@@ -1,10 +1,19 @@
 //! Terminal adapter for the multi-session workbench.
 mod dialog;
+mod editor;
+mod interaction;
+mod menu;
+#[cfg(feature = "native")]
+pub(crate) mod native;
+mod picker;
+use editor::{Edit, Editor};
+use interaction::Selection;
+use menu::Menu;
 mod explorer;
 mod render;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, VecDeque},
     error::Error,
     io::{self, BufWriter, IsTerminal},
     path::PathBuf,
@@ -80,7 +89,7 @@ pub fn run(config: &Config) -> Result<(), Box<dyn Error>> {
             desk.draw(&mut output)?;
             redraw = false;
         }
-        if desk.pending.is_some() {
+        if !desk.pending.is_empty() {
             // Keep draining output until the entire event can be queued.
             std::thread::sleep(Duration::from_millis(2));
         } else if event::poll(Duration::from_millis(30))? {
@@ -97,6 +106,9 @@ struct View {
     content: TerminalView,
     files: Files,
     primary: Option<TerminalView>,
+    editor: Option<Editor>,
+    sender: bool,
+    pair: bool,
 }
 
 struct Desktop<'a> {
@@ -111,14 +123,35 @@ struct Desktop<'a> {
     size: (u16, u16),
     hotspots: Vec<Hotspot>,
     notice: Option<&'static str>,
-    pending: Option<(SessionId, Vec<u8>)>,
+    pending: VecDeque<(SessionId, Vec<u8>)>,
+    sync: BTreeSet<SessionId>,
+    menu: Option<Menu>,
+    picker: Option<picker::Picker>,
+    shell: Option<SessionId>,
+    zh: bool,
+    theme: String,
+    selection: Option<Selection>,
+    focus: bool,
+    locked: bool,
+    shell_open: bool,
+    copy_pending: bool,
+    selected: String,
+    clipboard: String,
 }
 
 impl<'a> Desktop<'a> {
     fn new(config: &'a Config, size: (u16, u16)) -> Result<Self, Box<dyn Error>> {
         let sessions = config.create_profiles()?;
+        let picker = config
+            .workbench()
+            .choose_sessions
+            .then(|| picker::Picker::new(config, &sessions));
         let mut layout = WorkbenchLayout::default();
-        for profile in config.sessions().iter().filter(|p| p.startup) {
+        for profile in config
+            .sessions()
+            .iter()
+            .filter(|p| p.startup || picker.is_some())
+        {
             let id = sessions.find(&profile.name).ok_or("unknown session")?;
             layout.open_tab(id, profile.name.clone())?;
         }
@@ -126,7 +159,7 @@ impl<'a> Desktop<'a> {
             return Err("no startup session, specify a profile with startup = true".into());
         }
         let startup = layout.clone();
-        let mut layout_path = config.layout_file();
+        let mut layout_path = config.layout_file().filter(|_| picker.is_none());
         let mut notice = None;
         if let Some(path) = &layout_path {
             match WorkbenchLayout::load(path, &layout, &sessions) {
@@ -151,33 +184,43 @@ impl<'a> Desktop<'a> {
             size,
             hotspots: Vec::new(),
             notice,
-            pending: None,
+            pending: VecDeque::new(),
+            sync: BTreeSet::new(),
+            menu: None,
+            picker,
+            shell: None,
+            zh: matches!(config.workbench().language.as_str(), "zh" | "zh-CN"),
+            theme: config.theme_name().to_owned(),
+            selection: None,
+            focus: false,
+            locked: false,
+            shell_open: false,
+            copy_pending: false,
+            selected: String::new(),
+            clipboard: String::new(),
         };
+        if desk.picker.is_some() {
+            return Ok(desk);
+        }
         desk.resize()?;
-        for tab in desk.layout.tabs() {
-            let id = tab.session();
-            let name = desk.sessions.get(id)?.name();
-            let profile = config.sessions().iter().find(|p| p.name == name).unwrap();
-            if !profile
-                .endpoint()
-                .is_ok_and(|endpoint| desk.sessions.connect(id, &endpoint).is_ok())
-            {
-                desk.sessions.start(id)?;
-            }
-            if config.auto_log() && desk.sessions.get(id)?.is_connected() {
-                let _ =
-                    desk.sessions
-                        .start_logging(id, &config.log_directory(), config.log_limits());
-            }
-            let mut view = View::default();
-            view.content.timestamps = config.workbench().timestamps;
-            desk.views.insert(id, view);
+        let ids: Vec<_> = desk.layout.tabs().map(|t| t.session()).collect();
+        for id in ids {
+            desk.start_tab(id)?;
         }
         desk.save();
         Ok(desk)
     }
 
     fn save(&mut self) {
+        // Never restore a non-startup profile without an explicit selection.
+        if self.layout.tabs().any(|tab| {
+            !self
+                .startup
+                .tabs()
+                .any(|saved| saved.session() == tab.session())
+        }) {
+            return;
+        }
         if self.layout_path.as_ref().is_some_and(|path| {
             self.layout
                 .save(path, &self.startup, &self.sessions)
@@ -196,13 +239,23 @@ impl<'a> Desktop<'a> {
     }
 
     fn sidebar(&self) -> u16 {
-        if self.size.0 >= 72 { 18 } else { 0 }
+        if !self.focus && self.size.0 >= 72 {
+            18
+        } else {
+            0
+        }
+    }
+
+    fn header_height(&self) -> u16 {
+        if self.focus { 0 } else { 2 }
     }
 
     fn areas(&self) -> Vec<PaneArea> {
         let (cols, rows) = self.size;
-        self.layout
-            .areas(cols - self.sidebar(), rows.saturating_sub(3))
+        self.layout.areas(
+            cols - self.sidebar(),
+            rows.saturating_sub(self.header_height() + 1 + self.shell_height()),
+        )
     }
 
     // Use the edge of the session tree for the clock where possible. In
@@ -237,6 +290,14 @@ impl<'a> Desktop<'a> {
         if self.size.0 < 8 || self.size.1 < 5 {
             return Ok(());
         }
+        if let Some(id) = self.shell.filter(|_| self.shell_height() > 1) {
+            let size = self.sessions.get(id)?.options();
+            let columns = usize::from(self.size.0.min(1024));
+            let rows = usize::from(self.shell_height() - 1);
+            if (size.columns(), size.rows()) != (columns, rows) {
+                let _ = self.sessions.resize(id, columns, rows);
+            }
+        }
         for area in self.areas() {
             let id = self.session(area.tab);
             let cols = self.text_columns(area);
@@ -256,10 +317,9 @@ impl<'a> Desktop<'a> {
 
     fn drain(&mut self) -> Result<bool, SessionError> {
         let active = self.active();
-        let mut redraw = self.pending.is_some();
+        let mut redraw = !self.pending.is_empty();
         for (&id, view) in &mut self.views {
-            view.files.poll();
-            redraw |= id == active && view.files.visible;
+            redraw |= view.files.poll() && id == active && view.files.visible;
             if !self.sessions.get(id)?.is_connected() {
                 continue;
             }
@@ -288,8 +348,10 @@ impl<'a> Desktop<'a> {
                 }
             }
         }
-        if let Some((id, bytes)) = self.pending.take() {
-            self.send(id, bytes);
+        if !self.locked {
+            for (id, bytes) in std::mem::take(&mut self.pending) {
+                self.send(id, bytes);
+            }
         }
         Ok(redraw)
     }
@@ -297,13 +359,23 @@ impl<'a> Desktop<'a> {
     fn send(&mut self, id: SessionId, bytes: Vec<u8>) {
         match self.sessions.send(id, &bytes) {
             Ok(()) => self.views.get_mut(&id).unwrap().content.follow(),
-            Err(SessionError::Channel(ChannelError::Busy)) => self.pending = Some((id, bytes)),
+            Err(SessionError::Channel(ChannelError::Busy)) => self.pending.push_back((id, bytes)),
             Err(_) => self.notice = Some("Session disconnected"),
         }
     }
 
     fn event(&mut self, event: Event) -> Result<bool, Box<dyn Error>> {
         let id = self.active();
+        if self.picker.is_some() {
+            return self.choose(event);
+        }
+        if self.locked && !matches!(event, Event::Resize(..)) {
+            if matches!(event,Event::Key(key) if key.kind != KeyEventKind::Release && key.modifiers==KeyModifiers::CONTROL && key.code==KeyCode::Char('l'))
+            {
+                self.locked = false;
+            }
+            return Ok(false);
+        }
         let view = self.views.get_mut(&id).unwrap();
         match event {
             Event::Resize(cols, rows) => {
@@ -317,6 +389,7 @@ impl<'a> Desktop<'a> {
             {
                 return Ok(true);
             }
+            Event::Key(key) if self.menu.is_some() => self.menu_key(key)?,
             Event::Key(key) if self.dialog.is_some() => {
                 let term = self.sessions.get(id)?.terminal().unwrap();
                 match self
@@ -329,7 +402,7 @@ impl<'a> Desktop<'a> {
                     dialog::Result::Close => self.dialog = None,
                     dialog::Result::Send(text) => {
                         self.dialog = None;
-                        self.send(id, input::paste(&text, term.modes()));
+                        self.paste(&text)?;
                     }
                 }
             }
@@ -339,6 +412,31 @@ impl<'a> Desktop<'a> {
                     self.action(action)?;
                 } else if view.files.visible {
                     view.files.key(key);
+                } else if self.shell_open {
+                    if key.code == KeyCode::Esc {
+                        self.toggle_shell()?;
+                    } else {
+                        self.dispatch(key)?;
+                    }
+                } else if let Some(editor) = &mut view.editor {
+                    let screen = self.sessions.get(id)?.terminal().unwrap().screen();
+                    match editor.key(key, screen, &self.config.workbench().snippets) {
+                        Edit::Continue => {}
+                        Edit::Close => {
+                            view.editor = None;
+                            view.sender = false;
+                        }
+                        Edit::Send(bytes) if view.sender => {
+                            view.editor = None;
+                            view.sender = false;
+                            self.send(id, bytes);
+                        }
+                        Edit::Send(bytes) => {
+                            for target in self.targets() {
+                                self.send(target, bytes.clone());
+                            }
+                        }
+                    }
                 } else if key.modifiers == KeyModifiers::SHIFT
                     && matches!(key.code, KeyCode::PageUp | KeyCode::PageDown)
                 {
@@ -371,18 +469,15 @@ impl<'a> Desktop<'a> {
                 } else if key.code == KeyCode::Esc && !view.content.following() {
                     view.content.follow();
                 } else {
-                    let session = self.sessions.get(id)?;
-                    let modes = session.terminal().unwrap().modes();
-                    if let Input::Send(bytes) =
-                        input::key(key, modes, session.protocol() == Protocol::Telnet)
-                    {
-                        self.send(id, bytes);
-                    }
+                    self.dispatch(key)?;
                 }
             }
+            Event::Paste(_) if self.menu.is_some() => {}
             Event::Paste(text) if !view.files.visible => {
                 if let Some(dialog) = &mut self.dialog {
                     dialog.paste_query(self.sessions.get(id)?.terminal().unwrap().screen(), &text);
+                } else if let Some(editor) = view.editor.as_mut().filter(|_| !self.shell_open) {
+                    editor.paste(&text);
                 } else {
                     self.dialog = Dialog::paste(text);
                     if self.dialog.is_none() {
@@ -390,8 +485,27 @@ impl<'a> Desktop<'a> {
                     }
                 }
             }
-            Event::Mouse(mouse) if self.dialog.is_none() => match mouse.kind {
+            Event::Mouse(mouse) if self.dialog.is_none() && self.menu.is_none() => match mouse.kind
+            {
+                MouseEventKind::Down(button @ (MouseButton::Right | MouseButton::Middle))
+                    if !view.files.visible =>
+                {
+                    let settings = self.config.workbench();
+                    if (button == MouseButton::Right && settings.right_paste)
+                        || (button == MouseButton::Middle && settings.middle_paste)
+                    {
+                        self.dialog = Dialog::paste(self.clipboard.clone());
+                    }
+                }
+                MouseEventKind::Drag(MouseButton::Left) | MouseEventKind::Up(MouseButton::Left)
+                    if !view.files.visible =>
+                {
+                    self.select_at(mouse, false);
+                }
                 MouseEventKind::Down(MouseButton::Left) => {
+                    if !view.files.visible {
+                        self.select_at(mouse, true);
+                    }
                     if let Some(hit) = self
                         .hotspots
                         .iter()
@@ -399,6 +513,11 @@ impl<'a> Desktop<'a> {
                     {
                         match hit.target {
                             render::Target::Action(action) => self.action(action)?,
+                            render::Target::Session(id) => {
+                                self.activate_session(id)?;
+                                self.resize()?;
+                                self.save();
+                            }
                             render::Target::Tab(tab) => {
                                 self.layout.activate_tab(tab)?;
                                 self.resize()?;
@@ -486,13 +605,7 @@ impl<'a> Desktop<'a> {
                 self.layout
                     .activate_pane(panes[(index + 1) % panes.len()].0)?;
             }
-            CloseTab if self.layout.tabs().len() > 1 => {
-                self.layout.close_tab(active)?;
-                if session.state() == SessionState::Running {
-                    self.sessions.stop(id)?;
-                }
-                self.views.remove(&id);
-            }
+            CloseTab if self.layout.tabs().len() > 1 => self.close(active)?,
             CloseTab => self.notice = Some("Cannot close last tab"),
             Split | SplitHorizontal => {
                 let panes = self.layout.panes();
@@ -512,7 +625,56 @@ impl<'a> Desktop<'a> {
                     self.notice = Some("No hidden tab to split");
                 }
             }
+            Lock => {
+                self.pending.clear();
+                self.locked = true;
+            }
             _ if view.files.visible => self.notice = Some("Esc closes files"),
+            Palette | Tabs | Sessions | Sync | Sender | SearchAll | Theme | WebSearch => {
+                self.open_menu(action)
+            }
+            Language => self.zh = !self.zh,
+            Focus => {
+                self.focus = !self.focus;
+                self.resize()?;
+            }
+            Pair => view.pair = !view.pair,
+            LocalInput => {
+                view.editor = if view.editor.is_none() {
+                    Some(Editor::default())
+                } else {
+                    None
+                };
+                view.sender = false;
+            }
+            Reconnect => {
+                if session.state() == SessionState::Running {
+                    self.sessions.stop(id)?;
+                }
+                self.start_tab(id)?;
+            }
+            Shell => self.toggle_shell()?,
+            TabColor => {
+                let color = match self.layout.tab(active).unwrap().color() {
+                    None => Some([87, 184, 222]),
+                    Some([87, 184, 222]) => Some([232, 158, 92]),
+                    _ => None,
+                };
+                self.layout.set_tab_color(active, color)?;
+            }
+            CloseRight => {
+                let right: Vec<_> = self
+                    .layout
+                    .tabs()
+                    .map(|t| t.id())
+                    .skip_while(|&t| t != active)
+                    .skip(1)
+                    .collect();
+                for tab in right {
+                    self.close(tab)?;
+                }
+                self.layout.activate_tab(active)?;
+            }
             Search => self.dialog = Some(Dialog::find()),
             Outline => self.dialog = Some(Dialog::outline(screen)),
             Timestamps => {
@@ -541,6 +703,10 @@ fn shortcut(key: KeyEvent, bar: &[QuickAction]) -> Option<QuickAction> {
     use QuickAction::*;
     match (key.modifiers, key.code) {
         (KeyModifiers::NONE, F(n @ 1..=12)) => bar.get(usize::from(n - 1)).copied(),
+        (KeyModifiers::CONTROL, Char('p')) => Some(Palette),
+        (KeyModifiers::CONTROL, Char('l')) => Some(Lock),
+        (KeyModifiers::SHIFT, Enter) | (KeyModifiers::ALT, Char('i')) => Some(LocalInput),
+        (KeyModifiers::ALT, Char('g')) => Some(Shell),
         (KeyModifiers::CONTROL, Char('e')) => Some(Files),
         (KeyModifiers::CONTROL, Char('f')) => Some(Search),
         (KeyModifiers::CONTROL, Char('s')) => Some(Split),
@@ -555,6 +721,80 @@ fn shortcut(key: KeyEvent, bar: &[QuickAction]) -> Option<QuickAction> {
 mod tests {
     use super::*;
     use crossterm::event::MouseEvent;
+
+    fn press(desk: &mut Desktop<'_>, code: KeyCode) {
+        let key = KeyEvent::new(code, KeyModifiers::NONE);
+        assert!(!desk.event(Event::Key(key)).unwrap());
+    }
+
+    #[test]
+    fn picker_starts_only_checked_sessions_and_palette_finds_a_tab() {
+        let config = Config::from_toml(
+            "sessions = [{name='one',protocol='tcp'}, {name='two',protocol='tcp'}, \
+             {name='three',protocol='tcp',startup=false}]\n[workbench]\nchoose_sessions=true",
+        )
+        .unwrap();
+        let mut desk = Desktop::new(&config, (100, 18)).unwrap();
+        assert!(desk.views.is_empty());
+        for key in [
+            KeyCode::Down,
+            KeyCode::Char(' '),
+            KeyCode::Down,
+            KeyCode::Char(' '),
+            KeyCode::Enter,
+        ] {
+            press(&mut desk, key);
+        }
+        let tabs: Vec<_> = desk.layout.tabs().map(|tab| tab.title()).collect();
+        assert_eq!(tabs, ["one", "three"]);
+        let skipped = desk.sessions.find("two").unwrap();
+        assert_eq!(
+            desk.sessions.get(skipped).unwrap().state(),
+            SessionState::Idle
+        );
+
+        desk.action(QuickAction::Palette).unwrap();
+        for query in ["find tab", "ONE"] {
+            for ch in query.chars() {
+                press(&mut desk, KeyCode::Char(ch));
+            }
+            press(&mut desk, KeyCode::Enter);
+        }
+        let first = desk.sessions.find("one").unwrap();
+        assert_eq!(desk.active(), first);
+        desk.action(QuickAction::Sync).unwrap();
+        for key in [KeyCode::Enter, KeyCode::Down, KeyCode::Enter, KeyCode::Esc] {
+            press(&mut desk, key);
+        }
+        assert_eq!(desk.targets().len(), 2);
+        desk.action(QuickAction::CloseRight).unwrap();
+        assert_eq!(desk.active(), first);
+        assert_eq!(desk.layout.tabs().len(), 1);
+        assert_eq!(desk.targets(), [first]);
+    }
+
+    #[test]
+    fn focus_and_lock_keep_the_active_editor_and_restore_the_layout() {
+        let config = Config::from_toml("sessions = [{name='one',protocol='tcp'}]").unwrap();
+        let mut desk = Desktop::new(&config, (100, 18)).unwrap();
+        let id = desk.active();
+        let size = desk.sessions.get(id).unwrap().options();
+        desk.action(QuickAction::Focus).unwrap();
+        assert!(desk.sessions.get(id).unwrap().options().columns() > size.columns());
+        desk.action(QuickAction::LocalInput).unwrap();
+        press(&mut desk, KeyCode::Char('a'));
+        let before = desk.views[&id].editor.as_ref().unwrap().status();
+        let lock = Event::Key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
+        desk.event(lock.clone()).unwrap();
+        assert!(desk.locked);
+        press(&mut desk, KeyCode::Char('b'));
+        desk.event(Event::Paste("ignored".into())).unwrap();
+        desk.event(lock).unwrap();
+        assert!(!desk.locked);
+        assert_eq!(desk.views[&id].editor.as_ref().unwrap().status(), before);
+        desk.action(QuickAction::Focus).unwrap();
+        assert_eq!(desk.sessions.get(id).unwrap().options(), size);
+    }
 
     #[test]
     fn wheel_targets_the_pointed_pane_without_changing_keyboard_focus() {

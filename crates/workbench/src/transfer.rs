@@ -1,4 +1,4 @@
-//! A single background file copy. Only the last publication step touches the
+//! Background file copies. Only the last publication step touches the
 //! destination name. Discarding an active task cancels it and waits for cleanup.
 
 use std::{
@@ -50,6 +50,7 @@ const FINALIZING: u8 = 2;
 pub(crate) struct Control {
     phase: AtomicU8,
     bytes: AtomicU64,
+    total: AtomicU64,
 }
 
 impl Control {
@@ -61,7 +62,7 @@ impl Control {
     }
 
     // A cancellation that wins this race guarantees no publication.
-    fn finalize(&self) -> Result<(), Error> {
+    pub(crate) fn finalize(&self) -> Result<(), Error> {
         self.phase
             .compare_exchange(RUNNING, FINALIZING, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| ())
@@ -156,6 +157,10 @@ impl TransferTask {
                 _ => TransferState::Running,
             };
         }
+        self.progress.total = self
+            .progress
+            .total
+            .max(self.worker.control.total.load(Ordering::Relaxed));
         self.progress
     }
 
@@ -163,6 +168,10 @@ impl TransferTask {
         if let Some(result) = self.worker.join() {
             self.finish(result);
         }
+        self.progress.total = self
+            .progress
+            .total
+            .max(self.worker.control.total.load(Ordering::Relaxed));
         self.progress
     }
 
@@ -176,6 +185,20 @@ impl TransferTask {
     }
 }
 
+type CopyWork = Box<dyn FnOnce(&Control, u64, bool) -> Result<(), Error> + Send>;
+struct CopyJob {
+    total: u64,
+    run: CopyWork,
+}
+
+impl CopyJob {
+    fn start(self, direction: TransferDirection) -> Result<TransferTask, Error> {
+        TransferTask::spawn(direction, self.total, move |control| {
+            (self.run)(control, 0, true)
+        })
+    }
+}
+
 impl SftpClient {
     pub fn download(
         &self,
@@ -183,6 +206,16 @@ impl SftpClient {
         remote: &FileEntry,
         local: impl AsRef<Path>,
     ) -> Result<TransferTask, Error> {
+        self.prepare_download(browser, remote, local.as_ref())?
+            .start(TransferDirection::Download)
+    }
+
+    fn prepare_download(
+        &self,
+        browser: &LocalFileBrowser,
+        remote: &FileEntry,
+        local: &Path,
+    ) -> Result<CopyJob, Error> {
         if remote.kind() != FileKind::File {
             return Err(Error::NotFile);
         }
@@ -197,32 +230,51 @@ impl SftpClient {
             .prefix(".windterm-")
             .suffix(".part")
             .tempfile_in(parent)?;
-        let command = self.command(RemoteSftpOperation::Download {
+        let command = self.payload(RemoteSftpOperation::Download {
             remote: remote.path().to_owned(),
             local: temp.path().to_owned(),
         })?;
         let total = remote.size();
-        TransferTask::spawn(TransferDirection::Download, total, move |control| {
-            command.run(None, || {
-                control.check()?;
-                let size = temp.as_file().metadata()?.len();
-                if size > total {
+        Ok(CopyJob {
+            total,
+            run: Box::new(move |control, offset, last| {
+                command.run(None, || {
+                    control.check()?;
+                    let size = temp.as_file().metadata()?.len();
+                    if size > total {
+                        return Err(Error::SizeMismatch);
+                    }
+                    control.bytes.store(offset + size, Ordering::Relaxed);
+                    Ok(())
+                })?;
+                if temp.as_file().metadata()?.len() != total {
                     return Err(Error::SizeMismatch);
                 }
-                control.bytes.store(size, Ordering::Relaxed);
+                control.bytes.store(offset + total, Ordering::Relaxed);
+                if last {
+                    control.finalize()?;
+                } else {
+                    control.check()?;
+                }
+                temp.persist_noclobber(dest)
+                    .map_err(|e| match e.error.kind() {
+                        io::ErrorKind::AlreadyExists => Error::AlreadyExists,
+                        _ => e.error.into(),
+                    })?;
                 Ok(())
-            })?;
-            if temp.as_file().metadata()?.len() != total {
-                return Err(Error::SizeMismatch);
-            }
-            control.bytes.store(total, Ordering::Relaxed);
-            control.finalize()?;
-            temp.persist_noclobber(dest)
-                .map_err(|e| match e.error.kind() {
-                    io::ErrorKind::AlreadyExists => Error::AlreadyExists,
-                    _ => e.error.into(),
-                })?;
-            Ok(())
+            }),
+        })
+    }
+
+    /// Publish an empty file with the same no-clobber semantics as an upload.
+    pub fn create_file(&self, remote: impl AsRef<Path>) -> Result<TransferTask, Error> {
+        let dir = tempfile::tempdir()?;
+        let browser = LocalFileBrowser::new(dir.path())?;
+        let file = browser.create_file("empty", b"")?;
+        let job = self.prepare_upload(&browser, file.path(), remote.as_ref())?;
+        TransferTask::spawn(TransferDirection::Upload, 0, move |control| {
+            let _dir = dir;
+            (job.run)(control, 0, true)
         })
     }
 
@@ -232,8 +284,17 @@ impl SftpClient {
         local: impl AsRef<Path>,
         remote: impl AsRef<Path>,
     ) -> Result<TransferTask, Error> {
-        let (local, total) = browser.resolve_upload(local.as_ref())?;
-        let remote = remote.as_ref();
+        self.prepare_upload(browser, local.as_ref(), remote.as_ref())?
+            .start(TransferDirection::Upload)
+    }
+
+    fn prepare_upload(
+        &self,
+        browser: &LocalFileBrowser,
+        local: &Path,
+        remote: &Path,
+    ) -> Result<CopyJob, Error> {
+        let (local, total) = browser.resolve_upload(local)?;
         let parent = remote.parent().ok_or(Error::InvalidPath)?;
         let name = remote
             .file_name()
@@ -249,12 +310,13 @@ impl SftpClient {
             u128::from_le_bytes(random)
         ));
         let staged = quote_path(&stage)?;
-        let put = self.command(RemoteSftpOperation::Upload {
+        let put = self.payload(RemoteSftpOperation::Upload {
             local,
             remote: stage.clone(),
         })?;
         let stat = self.batch(format!("@ls -ln {staged}\n"))?;
-        let put = put.then(&stat);
+        let scp = self.method() == crate::TransferMethod::Scp;
+        let put = if scp { put } else { put.then(&stat) };
         // OpenSSH's rename can replace an existing file. Hard-link publication
         // fails atomically on conflicts, including a race with a different tab.
         let link = self.batch(format!("@ln {staged} {}\n", quote_path(remote)?))?;
@@ -267,42 +329,56 @@ impl SftpClient {
         .to_owned();
         let stage_name = stage.file_name().unwrap().to_owned();
         let remove = self.command(RemoteSftpOperation::Remove { remote: stage })?;
-        TransferTask::spawn(TransferDirection::Upload, total, move |control| {
-            control.check()?;
-            let mut last_stat = Instant::now();
-            let result = (|| {
-                let output = put.run(None, || {
-                    control.check()?;
-                    // A batch client has no progress meter. Sample the remote
-                    // staging file only for longer copies, with a short deadline.
-                    if last_stat.elapsed() >= Duration::from_secs(3) {
-                        if let Ok(bytes) =
-                            stat.run(Some(Duration::from_secs(3)), || control.check())
-                        {
-                            if let Ok(size) = file_size(&bytes) {
-                                control.bytes.fetch_max(size.min(total), Ordering::Relaxed);
+        Ok(CopyJob {
+            total,
+            run: Box::new(move |control, offset, last| {
+                control.check()?;
+                let mut last_stat = Instant::now();
+                let result = (|| {
+                    let output = put.run(None, || {
+                        control.check()?;
+                        // A batch client has no progress meter. Sample the remote
+                        // staging file only for longer copies, with a short deadline.
+                        if last_stat.elapsed() >= Duration::from_secs(3) {
+                            if let Ok(bytes) =
+                                stat.run(Some(Duration::from_secs(3)), || control.check())
+                            {
+                                if let Ok(size) = file_size(&bytes) {
+                                    control
+                                        .bytes
+                                        .fetch_max(offset + size.min(total), Ordering::Relaxed);
+                                }
                             }
+                            last_stat = Instant::now();
                         }
-                        last_stat = Instant::now();
+                        Ok(())
+                    })?;
+                    let output = if scp {
+                        stat.run(Some(REQUEST_TIMEOUT), || control.check())?
+                    } else {
+                        output
+                    };
+                    if file_size(&output)? != total {
+                        return Err(Error::SizeMismatch);
                     }
+                    control.bytes.store(offset + total, Ordering::Relaxed);
+                    if last {
+                        control.finalize()?;
+                    } else {
+                        control.check()?;
+                    }
+                    link.run(Some(REQUEST_TIMEOUT), || Ok(()))?;
                     Ok(())
-                })?;
-                if file_size(&output)? != total {
-                    return Err(Error::SizeMismatch);
+                })();
+                // A failed put can exit before creating anything. Check the parent
+                // only if rm failed, so an absent stage is still a clean cancellation.
+                if remove.run(Some(REQUEST_TIMEOUT), || Ok(())).is_err()
+                    && !matches!(cleanup_client.list(cleanup_dir), Ok(entries) if !entries.iter().any(|e| e.name() == stage_name))
+                {
+                    return Err(Error::CleanupFailed);
                 }
-                control.bytes.store(total, Ordering::Relaxed);
-                control.finalize()?;
-                link.run(Some(REQUEST_TIMEOUT), || Ok(()))?;
-                Ok(())
-            })();
-            // A failed put can exit before creating anything. Check the parent
-            // only if rm failed, so an absent stage is still a clean cancellation.
-            if remove.run(Some(REQUEST_TIMEOUT), || Ok(())).is_err()
-                && !matches!(cleanup_client.list(cleanup_dir), Ok(entries) if !entries.iter().any(|e| e.name() == stage_name))
-            {
-                return Err(Error::CleanupFailed);
-            }
-            result
+                result
+            }),
         })
     }
 }
@@ -314,3 +390,9 @@ fn file_size(bytes: &[u8]) -> Result<u64, Error> {
         _ => Err(Error::NotFile),
     }
 }
+
+mod recursive;
+pub use recursive::ConflictPolicy;
+
+mod modem;
+pub use modem::Modem;

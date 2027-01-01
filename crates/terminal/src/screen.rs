@@ -169,15 +169,26 @@ impl Screen {
         let cols = self.columns();
         for row in &mut self.rows[area.end - count..area.end] {
             if record && self.options.scrollback != 0 {
-                if self.history.len() < self.options.scrollback {
-                    let fresh = Row::blank(cols, self.style);
+                let recycled = (self.history.len() == self.options.scrollback)
+                    .then(|| self.history.pop_front().unwrap());
+                if row.is_compressed() {
+                    let fresh = recycled.unwrap_or_else(|| Row::blank(cols, self.style));
                     self.history.push_back(std::mem::replace(row, fresh));
-                    continue;
+                } else if let Some(packed) = row.packed() {
+                    self.history.push_back(packed);
+                } else {
+                    let fresh = recycled
+                        .filter(|r| !r.is_compressed())
+                        .unwrap_or_else(|| Row::blank(cols, self.style));
+                    self.history.push_back(std::mem::replace(row, fresh));
                 }
-                let recycled = self.history.pop_front().expect("nonempty full history");
-                self.history.push_back(std::mem::replace(row, recycled));
+                // Retire lazy decompression caches incrementally as the viewport moves.
+                if self.history.len() > 256 {
+                    let index = self.history.len() - 257;
+                    self.history[index].discard_cache();
+                }
             }
-            row.erase(0..cols, self.style);
+            row.clear(cols, self.style);
         }
     }
 
@@ -187,7 +198,7 @@ impl Screen {
         let cols = self.columns();
         self.rows[area.clone()].rotate_right(count);
         for row in &mut self.rows[area.start..area.start + count] {
-            row.erase(0..cols, self.style);
+            row.clear(cols, self.style);
         }
     }
 
@@ -249,6 +260,35 @@ impl Screen {
         self.rows[self.cursor.row].erase(range, self.style);
     }
 
+    pub(crate) fn print_ascii(&mut self, mut text: &str, modes: Modes) {
+        if modes.insert {
+            for ch in text.chars() {
+                self.print(ch, modes);
+            }
+            return;
+        }
+        let cols = self.columns();
+        while !text.is_empty() {
+            if self.at_margin {
+                if modes.auto_wrap {
+                    self.cursor.column = 0;
+                    self.line_feed();
+                } else {
+                    // All remaining characters overwrite the same final cell.
+                    text = &text[text.len() - 1..];
+                }
+            }
+            let Cursor { row, column } = self.cursor;
+            let len = (cols - column).min(text.len());
+            self.rows[row].ascii(column, &text[..len], self.style);
+            self.rows[row].timestamp.get_or_insert(self.received);
+            self.at_margin = column + len == cols;
+            self.cursor.column = (column + len).min(cols - 1);
+            self.damage(row..row + 1);
+            text = &text[len..];
+        }
+    }
+
     pub(crate) fn print(&mut self, ch: char, modes: Modes) {
         let row = self.cursor.row;
         if !ch.is_ascii() && self.extend_grapheme(ch, modes) {
@@ -271,7 +311,7 @@ impl Screen {
         } else {
             return false;
         };
-        let cells = &mut self.rows[row].cells;
+        let cells = self.rows[row].cells_mut();
         if cells[col].width == CellWidth::Continuation {
             col -= 1;
         }

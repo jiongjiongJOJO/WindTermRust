@@ -48,14 +48,20 @@ impl QuickConnectRequest {
     /// transport or a shell command.
     pub fn parse(input: &str, name: impl Into<String>) -> Result<Self, QuickConnectError> {
         let name = name.into();
-        if name.is_empty() || name.trim() != name || name.chars().count() > 80 || name.chars().any(char::is_control) {
+        if name.is_empty()
+            || name.trim() != name
+            || name.chars().count() > 80
+            || name.chars().any(char::is_control)
+        {
             return Err(QuickConnectError::InvalidName);
         }
         let input = input.trim();
         let (scheme, target) = if let Some((scheme, target)) = input.split_once("://") {
             (scheme, target)
         } else {
-            input.split_once(char::is_whitespace).ok_or(QuickConnectError::InvalidFormat)?
+            input
+                .split_once(char::is_whitespace)
+                .ok_or(QuickConnectError::InvalidFormat)?
         };
         let protocol = match scheme.to_ascii_lowercase().as_str() {
             "ssh" => Protocol::Ssh,
@@ -105,8 +111,14 @@ impl QuickConnectRequest {
 
     pub fn endpoint(&self) -> Result<Endpoint, windterm_protocol::Error> {
         let endpoint = match self.protocol {
-            Protocol::Ssh => Endpoint::Ssh { host: self.host.clone(), port: self.port },
-            Protocol::Sftp => Endpoint::Sftp { host: self.host.clone(), port: self.port },
+            Protocol::Ssh => Endpoint::Ssh {
+                host: self.host.clone(),
+                port: self.port,
+            },
+            Protocol::Sftp => Endpoint::Sftp {
+                host: self.host.clone(),
+                port: self.port,
+            },
             Protocol::Tcp => Endpoint::Tcp {
                 host: self.host.clone(),
                 port: self.port.ok_or(windterm_protocol::Error::InvalidEndpoint)?,
@@ -120,12 +132,18 @@ impl QuickConnectRequest {
         endpoint.validate().map(|()| endpoint)
     }
 
-    pub fn create_session(&self, manager: &mut SessionManager) -> Result<SessionId, QuickConnectError> {
+    pub fn create_session(
+        &self,
+        manager: &mut SessionManager,
+    ) -> Result<SessionId, QuickConnectError> {
         Ok(manager.create(&self.name, self.protocol)?)
     }
 }
 
-fn parse_target(target: &str, protocol: Protocol) -> Result<(String, Option<u16>), QuickConnectError> {
+fn parse_target(
+    target: &str,
+    protocol: Protocol,
+) -> Result<(String, Option<u16>), QuickConnectError> {
     let (host, port) = if let Some(rest) = target.strip_prefix('[') {
         let end = rest.find(']').ok_or(QuickConnectError::InvalidHost)?;
         let host = &rest[..end];
@@ -146,7 +164,10 @@ fn parse_target(target: &str, protocol: Protocol) -> Result<(String, Option<u16>
         if host.is_empty() {
             return Err(QuickConnectError::InvalidHost);
         }
-        (host.to_owned(), Some(port.parse().map_err(|_| QuickConnectError::InvalidPort)?))
+        (
+            host.to_owned(),
+            Some(port.parse().map_err(|_| QuickConnectError::InvalidPort)?),
+        )
     } else {
         (target.to_owned(), None)
     };
@@ -158,4 +179,3 @@ fn parse_target(target: &str, protocol: Protocol) -> Result<(String, Option<u16>
     }
     Ok((host, port))
 }
-

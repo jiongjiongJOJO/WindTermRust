@@ -393,3 +393,108 @@ fn recycled_rows_reset_width_and_attributes_but_keep_erase_background() {
     }
     assert_valid(&t);
 }
+
+#[test]
+fn model_replies_survive_resize_reset_and_arbitrary_splits() {
+    use windterm_terminal::TerminalType;
+    for (model, attributes) in [
+        ("vt100", "?1;2"),
+        ("vt220", "?62;6"),
+        ("vt340", "?63;6"),
+        ("vt420", "?64;6"),
+        ("vt520", "?65;6"),
+        ("xterm", "?1;2"),
+        ("xterm-256-colors", "?1;2"),
+        ("custom-term", "?1;2"),
+    ] {
+        let kind = TerminalType::new(model).unwrap();
+        let mut t = Terminal::new(TerminalOptions::default().with_type(kind));
+        t.resize(22, 4).unwrap();
+        t.reset();
+        for b in b"\x1b[c\x1b[2;4H\x1b[6n\x1b[5n" {
+            t.feed(&[*b]);
+        }
+        assert_eq!(
+            t.take_replies(),
+            format!("\x1b[{attributes}c\x1b[2;4R\x1b[0n").as_bytes()
+        );
+        assert!(t.take_replies().is_empty());
+        t.feed(b"\x1b[31m");
+        assert_eq!(
+            t.screen().style().foreground == Color::Default,
+            matches!(model, "vt100" | "vt220" | "vt420")
+        );
+        t.feed(b"\x1b#8");
+        assert!(
+            t.screen()
+                .rows()
+                .iter()
+                .all(|row| row.text() == "E".repeat(22))
+        );
+    }
+    let mut t = Terminal::default();
+    t.feed(&b"\x1b[6n".repeat(10000));
+    assert!(t.take_replies().len() <= 4096);
+}
+
+#[test]
+fn conformance_query_waits_for_the_terminator_and_ignores_cancelled_requests() {
+    use windterm_terminal::TerminalType;
+    let query = b"\x1bP$q\"p\x1b\\";
+    for (name, level) in [("vt420", 64), ("vt520", 65)] {
+        let kind = TerminalType::new(name).unwrap();
+        let mut t = Terminal::new(TerminalOptions::default().with_type(kind));
+        for &byte in &query[..query.len() - 1] {
+            t.feed(&[byte]);
+            assert!(t.take_replies().is_empty());
+        }
+        t.feed(b"\\");
+        assert_eq!(
+            t.take_replies(),
+            format!("\x1bP1$r{level};1\"p\x1b\\").as_bytes()
+        );
+        t.feed(b"\x1bP$q\"p\x18\x1b\\\x1bP$q\"px\x1b\\\x1bP1$q\"p\x1b\\");
+        assert!(t.take_replies().is_empty());
+        assert_eq!(t.screen().cursor(), Cursor::default());
+    }
+    let mut t = Terminal::default();
+    t.feed(query);
+    assert!(t.take_replies().is_empty());
+}
+
+#[test]
+fn packed_history_keeps_styles_graphemes_concealment_and_times() {
+    let mut t = terminal(64, 2);
+    let at = std::time::UNIX_EPOCH;
+    t.feed_at(
+        "A \x1b[32m界e\u{301}🦀\u{e0b0}\x1b[8mZZ\x1b[0m!".as_bytes(),
+        at,
+    );
+    let expected = t.screen().rows()[0].clone();
+    t.feed(b"\r\nsecond\r\nthird");
+    let row = &t.screen().history()[0];
+    assert!(row.is_compressed());
+    assert_eq!(row.timestamp(), Some(at));
+    assert_eq!(row.text(), "A 界e\u{301}🦀\u{e0b0}  !");
+    assert_eq!(row.cells(), expected.cells());
+    t.resize(3, 2).unwrap();
+    assert_eq!(t.screen().history()[0].text(), "A");
+    assert_valid(&t);
+}
+
+#[test]
+fn batched_ascii_and_byte_at_a_time_match_after_edits_and_wraps() {
+    let stream = "abcdefghi\r\n一二三\x1b[3Gabc\x1b[41m\x1b[K\r\nhello 世界\r\n\x1b[?7l0123456789xyz\x1b[?7h\x1b[2D又x\r\n";
+    let mut chunked = terminal(8, 3);
+    let mut whole = terminal(8, 3);
+    for _ in 0..5 {
+        for byte in stream.bytes() {
+            chunked.feed(&[byte]);
+        }
+        whole.feed(stream.as_bytes());
+        assert_eq!(whole.screen().rows(), chunked.screen().rows());
+        assert_eq!(whole.screen().history(), chunked.screen().history());
+        assert_eq!(whole.screen().cursor(), chunked.screen().cursor());
+        assert_valid(&whole);
+    }
+}

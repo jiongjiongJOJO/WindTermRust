@@ -73,7 +73,7 @@ impl Telnet {
                 (State::SubCommand, SE) => {
                     if self.local[TTYPE as usize] && self.sub_len == 2 && self.sub == [TTYPE, 1] {
                         reply.extend([IAC, SB, TTYPE, 0]);
-                        reply.extend(b"xterm-256color");
+                        reply.extend(self.size.terminal_type().name().as_bytes());
                         reply.extend([IAC, SE]);
                     }
                     State::Data

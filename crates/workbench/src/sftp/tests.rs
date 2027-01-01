@@ -94,6 +94,7 @@ fn openssh_local_round_trip() {
         return;
     };
     let client = SftpClient {
+        method: TransferMethod::Sftp,
         program: "sftp".into(),
         args: vec!["-q".into(), "-D".into(), server, "-b".into(), "-".into()],
     };
@@ -122,7 +123,9 @@ fn openssh_local_round_trip() {
         assert_eq!(task.poll().transferred, data.len() as u64);
         assert!(fs::read(local.path().join("copy")).unwrap() == data);
         browser.delete("copy").unwrap();
-        browser.create_file("another", b"new").unwrap();
+        if !local.path().join("another").exists() {
+            browser.create_file("another", b"new").unwrap();
+        }
         let conflict = client.upload(&browser, "another", &dest).unwrap().wait();
         assert!(matches!(conflict.state, TransferState::Failed(_)));
         assert!(fs::read(&dest).unwrap() == data);
@@ -134,6 +137,7 @@ fn openssh_local_round_trip() {
 #[cfg(unix)]
 fn fixture(body: &str) -> SftpClient {
     SftpClient {
+        method: TransferMethod::Sftp,
         program: "/bin/sh".into(),
         args: vec![
             "-c".into(),
@@ -417,4 +421,106 @@ fn upload_progress_uses_confirmed_remote_bytes() {
     task.cancel();
     assert_eq!(task.wait().state, TransferState::Cancelled);
     assert_eq!(fs::read_dir(remote.path()).unwrap().count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn openssh_recursive_and_scp_round_trip() {
+    use crate::{ConflictPolicy, TransferDirection::*};
+    use std::os::unix::fs::symlink;
+    let Some(server) = std::env::var_os("WINDTERM_TEST_SFTP_SERVER") else {
+        return;
+    };
+    for method in [TransferMethod::Sftp, TransferMethod::Scp] {
+        let client = SftpClient {
+            program: "sftp".into(),
+            args: vec![
+                "-q".into(),
+                "-D".into(),
+                server.clone(),
+                "-b".into(),
+                "-".into(),
+                "localhost".into(),
+            ],
+            method,
+        };
+        let local = tempfile::tempdir().unwrap();
+        let remote = tempfile::tempdir().unwrap();
+        let output = tempfile::tempdir().unwrap();
+        let browser = LocalFileBrowser::new(local.path()).unwrap();
+        browser.create_dir("dir").unwrap();
+        browser.create_dir("dir/empty").unwrap();
+        browser.create_file("dir/.dot", b"").unwrap();
+        let name = "dir/子 [a]*?.bin";
+        let content: Vec<u8> = (0..=255).cycle().take(65537).collect();
+        browser.create_file(name, &content).unwrap();
+        browser.create_file("-extra", b"ok").unwrap();
+        symlink(local.path(), local.path().join("dir/loop")).unwrap();
+        let task = |policy| {
+            client
+                .copy_selection(
+                    &browser,
+                    remote.path(),
+                    Upload,
+                    browser.list().unwrap(),
+                    policy,
+                )
+                .unwrap()
+                .wait()
+        };
+        let result = task(ConflictPolicy::Fail);
+        assert_eq!(result.state, TransferState::Succeeded, "{method:?}");
+        assert_eq!((result.transferred, result.total), (65539, 65539));
+        assert!(!remote.path().join("dir/loop").exists());
+        assert_eq!(
+            task(ConflictPolicy::Fail).state,
+            TransferState::Failed(FileBrowserError::AlreadyExists)
+        );
+        assert_eq!(task(ConflictPolicy::Skip).total, 0);
+        let out = LocalFileBrowser::new(output.path()).unwrap();
+        let result = client
+            .copy_selection(
+                &out,
+                remote.path(),
+                Download,
+                client.list(remote.path()).unwrap(),
+                ConflictPolicy::Fail,
+            )
+            .unwrap()
+            .wait();
+        assert_eq!(result.state, TransferState::Succeeded, "{method:?}");
+        assert_eq!(result.total, 65539);
+        assert!(output.path().join("dir/empty").is_dir());
+        assert!(output.path().join("dir/.dot").is_file());
+        assert!(fs::read(output.path().join(name)).unwrap() == content);
+        assert_eq!(
+            task(ConflictPolicy::KeepBoth).state,
+            TransferState::Succeeded
+        );
+        assert!(remote.path().join("dir (1)/empty").is_dir());
+    }
+}
+
+#[test]
+fn scp_uses_separate_arguments_and_literal_remote_globs() {
+    let client = SftpClient::new(&Endpoint::Sftp {
+        host: "::1".into(),
+        port: Some(2222),
+    })
+    .unwrap()
+    .with_method(TransferMethod::Scp);
+    let command = client
+        .payload(RemoteSftpOperation::Download {
+            remote: "./item [1]*?".into(),
+            local: "temp".into(),
+        })
+        .unwrap();
+    assert_eq!(command.program(), "scp");
+    assert!(command.args().iter().any(|arg| arg == "-B"));
+    assert!(command.args().ends_with(&[
+        OsString::from("--"),
+        r"[::1]:./item \[1\]\*\?".into(),
+        "temp".into()
+    ]));
+    assert!(command.script().is_empty());
 }

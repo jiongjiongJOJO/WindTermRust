@@ -105,7 +105,13 @@ impl Default for SessionTree {
             kind: TreeItemKind::Folder,
         };
         Self {
-            nodes: BTreeMap::from([(root, Node { item, children: Vec::new() })]),
+            nodes: BTreeMap::from([(
+                root,
+                Node {
+                    item,
+                    children: Vec::new(),
+                },
+            )]),
             root,
             next_id: root.0,
         }
@@ -152,12 +158,17 @@ impl SessionTree {
             // Manager names and protocols are already validated. A fresh tree
             // therefore cannot fail here, and ignoring an impossible error
             // keeps this conversion infallible for renderers.
-            let _ = tree.insert_session(tree.root, session.id(), session.name(), session.protocol());
+            let _ =
+                tree.insert_session(tree.root, session.id(), session.name(), session.protocol());
         }
         tree
     }
 
-    pub fn create_folder(&mut self, parent: NodeId, name: impl Into<String>) -> Result<NodeId, TreeError> {
+    pub fn create_folder(
+        &mut self,
+        parent: NodeId,
+        name: impl Into<String>,
+    ) -> Result<NodeId, TreeError> {
         self.ensure_folder(parent)?;
         let name = valid_name(name.into())?;
         self.add_node(parent, name, TreeItemKind::Folder)
@@ -179,10 +190,22 @@ impl SessionTree {
             return Err(TreeError::DuplicateSession);
         }
         let name = valid_name(name.into())?;
-        self.add_node(parent, name, TreeItemKind::Session { id: session, protocol })
+        self.add_node(
+            parent,
+            name,
+            TreeItemKind::Session {
+                id: session,
+                protocol,
+            },
+        )
     }
 
-    fn add_node(&mut self, parent: NodeId, name: String, kind: TreeItemKind) -> Result<NodeId, TreeError> {
+    fn add_node(
+        &mut self,
+        parent: NodeId,
+        name: String,
+        kind: TreeItemKind,
+    ) -> Result<NodeId, TreeError> {
         self.next_id = self.next_id.checked_add(1).ok_or(TreeError::NotFound)?;
         let id = NodeId(self.next_id);
         let item = TreeItem {
@@ -191,7 +214,13 @@ impl SessionTree {
             name,
             kind,
         };
-        self.nodes.insert(id, Node { item, children: Vec::new() });
+        self.nodes.insert(
+            id,
+            Node {
+                item,
+                children: Vec::new(),
+            },
+        );
         self.nodes
             .get_mut(&parent)
             .ok_or(TreeError::NotFound)?
@@ -202,7 +231,11 @@ impl SessionTree {
 
     pub fn rename(&mut self, id: NodeId, name: impl Into<String>) -> Result<(), TreeError> {
         let name = valid_name(name.into())?;
-        self.nodes.get_mut(&id).ok_or(TreeError::NotFound)?.item.name = name;
+        self.nodes
+            .get_mut(&id)
+            .ok_or(TreeError::NotFound)?
+            .item
+            .name = name;
         Ok(())
     }
 
@@ -229,7 +262,11 @@ impl SessionTree {
             .ok_or(TreeError::NotFound)?
             .children
             .push(id);
-        self.nodes.get_mut(&id).ok_or(TreeError::NotFound)?.item.parent = Some(parent);
+        self.nodes
+            .get_mut(&id)
+            .ok_or(TreeError::NotFound)?
+            .item
+            .parent = Some(parent);
         Ok(())
     }
 
@@ -283,9 +320,12 @@ impl SessionTree {
 }
 
 fn valid_name(name: String) -> Result<String, TreeError> {
-    if name.is_empty() || name.trim() != name || name.chars().count() > 80 || name.chars().any(char::is_control) {
+    if name.is_empty()
+        || name.trim() != name
+        || name.chars().count() > 80
+        || name.chars().any(char::is_control)
+    {
         return Err(TreeError::InvalidName);
     }
     Ok(name)
 }
-

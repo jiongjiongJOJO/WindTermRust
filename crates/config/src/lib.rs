@@ -13,9 +13,9 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use theme::ThemeSpec;
-use windterm_protocol::{Endpoint, Protocol};
+use windterm_protocol::{Endpoint, Protocol, Proxy, SshOptions};
 use windterm_session::{LogLimits, SessionError, SessionManager};
-use windterm_terminal::TerminalOptions;
+use windterm_terminal::{TerminalOptions, TerminalType};
 
 pub use theme::{ResolvedColors, Theme};
 use workbench::Logging;
@@ -74,6 +74,7 @@ struct TerminalSpec {
     columns: usize,
     rows: usize,
     scrollback: usize,
+    term: String,
 }
 
 impl Default for TerminalSpec {
@@ -83,6 +84,7 @@ impl Default for TerminalSpec {
             columns: o.columns(),
             rows: o.rows(),
             scrollback: o.scrollback(),
+            term: o.terminal_type().name().into(),
         }
     }
 }
@@ -105,6 +107,11 @@ struct ConnectionSpec {
     program: Option<String>,
     device: Option<String>,
     baud_rate: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    args: Vec<String>,
+    tmux_session: Option<String>,
+    proxy: Option<Proxy>,
+    ssh: Option<SshOptions>,
 }
 
 impl fmt::Debug for ConnectionSpec {
@@ -123,6 +130,13 @@ impl SessionProfile {
                 _ => Err(ConfigError::InvalidConnection),
             };
         };
+        if spec.ssh.is_some() && self.protocol != Protocol::Ssh
+            || spec.proxy.is_some() && !matches!(self.protocol, Protocol::Tcp | Protocol::Telnet)
+            || !spec.args.is_empty() && !matches!(self.protocol, Protocol::Shell | Protocol::Custom)
+            || spec.tmux_session.is_some() && self.protocol != Protocol::Tmux
+        {
+            return Err(ConfigError::InvalidConnection);
+        }
         let endpoint = match (
             self.protocol,
             &spec.host,
@@ -133,7 +147,17 @@ impl SessionProfile {
         ) {
             (Protocol::Shell, None, None, program, None, None) => Endpoint::Shell {
                 program: program.as_ref().map(Into::into),
-                args: Vec::new(),
+                args: spec.args.iter().map(Into::into).collect(),
+            },
+            (Protocol::Custom, None, None, Some(program), None, None) => Endpoint::Custom {
+                program: program.into(),
+                args: spec.args.iter().map(Into::into).collect(),
+            },
+            (Protocol::Tmux, None, None, None, None, None) => Endpoint::Tmux {
+                name: spec
+                    .tmux_session
+                    .clone()
+                    .ok_or(ConfigError::InvalidConnection)?,
             },
             (Protocol::Serial, None, None, None, Some(device), baud_rate) => Endpoint::Serial {
                 device: device.clone(),
@@ -142,7 +166,20 @@ impl SessionProfile {
             (protocol, Some(host), port, None, None, None) => {
                 let host = host.clone();
                 match protocol {
+                    Protocol::Ssh if spec.ssh.is_some() => Endpoint::SshConfigured {
+                        host,
+                        port,
+                        options: Box::new(spec.ssh.clone().unwrap()),
+                    },
                     Protocol::Ssh => Endpoint::Ssh { host, port },
+                    Protocol::Tcp | Protocol::Telnet if spec.proxy.is_some() => Endpoint::Proxied {
+                        host,
+                        telnet: protocol == Protocol::Telnet,
+                        proxy: spec.proxy.clone().unwrap(),
+                        port: port
+                            .or((protocol == Protocol::Telnet).then_some(23))
+                            .ok_or(ConfigError::InvalidConnection)?,
+                    },
                     Protocol::Sftp => Endpoint::Sftp { host, port },
                     Protocol::Telnet => Endpoint::Telnet {
                         host,
@@ -261,7 +298,8 @@ impl Config {
         }
         let t = &file.terminal;
         let terminal = TerminalOptions::new(t.columns, t.rows, t.scrollback)
-            .map_err(|_| ConfigError::InvalidTerminalSize)?;
+            .map_err(|_| ConfigError::InvalidTerminalSize)?
+            .with_type(TerminalType::new(&t.term).ok_or(ConfigError::InvalidConnection)?);
         let mut themes =
             BTreeMap::from([("night".into(), Theme::NIGHT), ("day".into(), Theme::DAY)]);
         for (name, spec) in &file.themes {
