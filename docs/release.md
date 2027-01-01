@@ -1,6 +1,6 @@
 # WindTermRust 发布与平台构建
 
-[发布工作流](../.github/workflows/release.yml) 使用 Rust 1.85.0 和仓库的 `Cargo.lock`，六个桌面目标均启用 `native`。每次发布应有 6 组 Actions artifact，共 14 个可下载文件。本文描述构建要求和验收方法，实际发布结果以对应标签的工作流记录为准。
+[发布工作流](../.github/workflows/release.yml) 使用 Rust 1.85.0 和仓库的 `Cargo.lock`，六个桌面目标默认包含 egui，保留空的 `native` 特性兼容旧构建命令。每次发布应有 6 组 Actions artifact，共 14 个可下载文件。本文描述构建要求和验收方法，实际发布结果以对应标签的工作流记录为准。
 
 ## 支持矩阵
 
@@ -79,6 +79,8 @@ desktop-file-validate packaging/deb/*.desktop packaging/flatpak/*.desktop
 appstreamcli validate --no-net packaging/flatpak/*.metainfo.xml
 cargo test --workspace --locked
 cargo test --workspace --locked --all-features
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 ```
 
 ```powershell

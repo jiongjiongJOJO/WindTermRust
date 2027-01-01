@@ -38,9 +38,14 @@ pub enum QuickAction {
     Reconnect,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorkbenchSettings {
+    pub light_ui: bool,
+    pub ui_size: u8,
+    pub font_size: u8,
+    pub line_numbers: bool,
+    pub commands: Vec<QuickCommand>,
     pub quick_bar: Vec<QuickAction>,
     pub timestamps: bool,
     pub layout_file: Option<PathBuf>,
@@ -59,6 +64,11 @@ impl Default for WorkbenchSettings {
     fn default() -> Self {
         use QuickAction::*;
         Self {
+            light_ui: false,
+            ui_size: 13,
+            font_size: 15,
+            line_numbers: true,
+            commands: vec![],
             quick_bar: vec![
                 Search, Outline, Fold, Timestamps, Log, NextTab, NextPane, Split,
             ],
@@ -79,7 +89,25 @@ impl Default for WorkbenchSettings {
 
 impl WorkbenchSettings {
     pub(super) fn valid(&self) -> bool {
-        self.language.len() <= 32
+        (10..=24).contains(&self.ui_size)
+            && (9..=40).contains(&self.font_size)
+            && self.commands.len() <= 128
+            && self.commands.iter().all(|q| {
+                !q.label.trim().is_empty()
+                    && q.label.len() <= 80
+                    && q.group.len() <= 80
+                    && q.icon.len() <= 24
+                    && !q
+                        .label
+                        .chars()
+                        .chain(q.group.chars())
+                        .chain(q.icon.chars())
+                        .any(char::is_control)
+                    && !q.text.is_empty()
+                    && q.text.len() <= 16384
+                    && !q.text.contains('\0')
+            })
+            && self.language.len() <= 32
             && self
                 .language
                 .chars()
@@ -104,7 +132,7 @@ impl WorkbenchSettings {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Logging {
     pub automatic: bool,
@@ -128,4 +156,13 @@ impl Logging {
     pub fn limits(&self) -> Option<LogLimits> {
         LogLimits::new(self.max_bytes, self.keep_files)
     }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct QuickCommand {
+    pub group: String,
+    pub icon: String,
+    pub label: String,
+    pub text: String,
 }

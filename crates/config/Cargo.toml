@@ -14,3 +14,4 @@ toml.workspace = true
 windterm-protocol.workspace = true
 windterm-session.workspace = true
 windterm-terminal.workspace = true
+tempfile.workspace = true

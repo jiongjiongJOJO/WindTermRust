@@ -1,4 +1,4 @@
-# 只有显式 --connect 才打开选中的通道。网络示例均指向本机。
+# 桌面启动会实际连接启用的配置。网络示例均指向本机。
 [[sessions]]
 name = "local"
 protocol = "shell"

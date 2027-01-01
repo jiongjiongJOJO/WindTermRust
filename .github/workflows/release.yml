@@ -54,7 +54,7 @@ jobs:
           if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
       - name: Run tests
         run: cargo test --workspace --locked
-      - name: Run tests including the desktop feature
+      - name: Run all feature combinations
         run: cargo test --workspace --locked --all-features
 
   build:
@@ -135,7 +135,8 @@ jobs:
           tar -xOzf dist/*.tar.gz usr/bin/windterm | cmp - "$RUNNER_TEMP/deb/usr/bin/windterm"
           rpm -qpl dist/*.rpm | grep -Fx /usr/bin/windterm
           xvfb-run -a bash -euo pipefail <<'TEST'
-          "$RUNNER_TEMP/deb/usr/bin/windterm" --window &
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/windterm-config"
+          "$RUNNER_TEMP/deb/usr/bin/windterm" &
           app=$!
           trap 'kill "$app" 2>/dev/null || true' EXIT
           timeout 30s xdotool search --sync --onlyvisible --name '^WindTermRust' >/dev/null

@@ -1,8 +1,6 @@
-//! Offline VT snapshots and explicitly requested live terminals.
-
-mod desktop;
-mod input;
-mod live;
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+//! Desktop by default. Offline conversions and batch transfers require an explicit mode.
+mod gui;
 mod render;
 
 use std::{
@@ -17,12 +15,10 @@ use windterm_config::Config;
 use windterm_session::SessionState;
 use windterm_workbench::{LocalFileBrowser, Modem, TransferState};
 
-const USAGE: &str = "windterm [--config FILE] [--session NAME] [--html | --connect | --gui]
-By default read VT bytes from stdin and print the final viewport.
-Use --html for a static, themed snapshot.
-Use --connect in a terminal to open only the selected session (Ctrl+] closes it).
-Use --window with the optional native feature for a desktop window.
-Use --gui in a terminal to open the multi-session desktop workbench.
+const USAGE: &str =
+    "windterm [--config FILE] [--session NAME] [--window | --gui | --snapshot | --html]
+With no mode, open the WindTermRust desktop. --window and --gui are aliases.
+Use --snapshot or --html to convert VT bytes from stdin without opening a connection.
 Use --modem x|y|z send|receive FILE [--size BYTES] with a TCP or serial session.";
 
 fn main() -> ExitCode {
@@ -40,8 +36,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut path = None;
     let mut profile = None;
     let mut html = false;
-    let mut connect = false;
-    let mut gui = false;
+    let mut snapshot = false;
     let mut window = false;
     let mut modem = None;
     let mut size = None;
@@ -57,10 +52,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .ok_or(USAGE)?,
                 );
             }
-            Some("--html") if !connect => html = true,
-            Some("--connect") if !html && !connect => connect = true,
-            Some("--window") if !window => window = true,
-            Some("--gui") if !html && !connect && !gui => gui = true,
+            Some("--html") if !html => html = true,
+            Some("--snapshot") if !snapshot => snapshot = true,
+            Some("--window" | "--gui") if !window => window = true,
             Some("--modem") if modem.is_none() => {
                 let protocol = match args.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("x" | "xmodem") => Modem::Xmodem,
@@ -90,7 +84,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    if [gui, window, html, connect, modem.is_some()]
+    if [snapshot, window, html, modem.is_some()]
         .into_iter()
         .filter(|v| *v)
         .count()
@@ -98,6 +92,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         || (size.is_some() && !matches!(modem, Some((_, false, _))))
     {
         return Err(USAGE.into());
+    }
+    if !snapshot && !html && modem.is_none() {
+        return gui::run(path, profile);
     }
     let config = match path {
         Some(path) => Config::load(path)?,
@@ -116,12 +113,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         } else {
             protocol.receive(endpoint, &browser, path, size)?
         };
-        let interactive = io::stdin().is_terminal() && io::stderr().is_terminal();
-        let _console = if interactive {
-            Some(ModemConsole::enter()?)
-        } else {
-            None
-        };
         loop {
             let progress = task.poll();
             match progress.state {
@@ -133,34 +124,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                 TransferState::Failed(error) => return Err(error.into()),
                 _ => {}
             }
-            let wait = std::time::Duration::from_millis(100);
-            if interactive {
-                use crossterm::event::{self, Event, KeyCode};
-                eprint!(
-                    "\r{} / {} bytes  Esc cancels   ",
-                    progress.transferred, progress.total
-                );
-                if event::poll(wait)?
-                    && matches!(event::read()?, Event::Key(key) if key.code == KeyCode::Esc)
-                {
-                    task.cancel();
-                }
-            } else {
-                std::thread::sleep(wait);
-            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
-    }
-    if connect {
-        return live::run(&config, profile.as_deref());
-    }
-    if window {
-        #[cfg(feature = "native")]
-        return desktop::native::run(&config);
-        #[cfg(not(feature = "native"))]
-        return Err("--window requires the native build feature".into());
-    }
-    if gui {
-        return desktop::run(&config);
     }
     let mut sessions = config.create_sessions()?;
     let id = if let Some(name) = profile {
@@ -207,20 +172,4 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     out.flush()?;
     Ok(())
-}
-
-struct ModemConsole;
-
-impl ModemConsole {
-    fn enter() -> io::Result<Self> {
-        crossterm::terminal::enable_raw_mode()?;
-        Ok(Self)
-    }
-}
-
-impl Drop for ModemConsole {
-    fn drop(&mut self) {
-        let _ = crossterm::terminal::disable_raw_mode();
-        eprintln!();
-    }
 }

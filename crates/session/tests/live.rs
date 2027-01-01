@@ -124,3 +124,46 @@ fn offline_and_failed_connections_leave_state_consistent() {
         "kept"
     );
 }
+
+#[cfg(any(windows, unix))]
+#[test]
+fn interactive_shell_resize_calculation_and_exit_leave_final_screen() {
+    #[cfg(windows)]
+    let (program, args, input) = (
+        "cmd.exe",
+        vec!["/d".into(), "/q".into()],
+        "set /a 123*7\recho DONE\rexit 7\r",
+    );
+    #[cfg(unix)]
+    let (program, args, input) = ("/bin/sh", vec![], "echo $((123*7)); echo DONE; exit 7\r");
+    let mut manager = SessionManager::default();
+    let id = manager.create("shell", Protocol::Shell).unwrap();
+    manager
+        .connect(
+            id,
+            &Endpoint::Shell {
+                program: Some(program.into()),
+                args,
+            },
+        )
+        .unwrap();
+    manager.resize(id, 112, 32).unwrap();
+    manager.send(id, input.as_bytes()).unwrap();
+    let start = Instant::now();
+    loop {
+        assert!(start.elapsed() < Duration::from_secs(2));
+        if let SessionEvent::Closed(code) = manager.poll(id, Duration::from_millis(25)).unwrap() {
+            assert_eq!(code, Some(7));
+            break;
+        }
+    }
+    let s = manager.get(id).unwrap();
+    assert_eq!(s.state(), SessionState::Stopped);
+    let rows = s.terminal().unwrap().screen().rows();
+    assert!(rows.iter().any(|r| r.text().contains("861")));
+    assert!(rows.iter().any(|r| r.text().contains("DONE")));
+    assert_eq!(
+        manager.poll(id, Duration::ZERO),
+        Err(SessionError::NotRunning)
+    );
+}

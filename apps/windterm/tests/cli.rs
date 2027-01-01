@@ -20,7 +20,7 @@ const SAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/windte
 #[test]
 fn text_prints_visible_grid_only_without_escape_sequences() {
     let out = snapshot(
-        &[],
+        &["--snapshot"],
         "\x1b]2;title\x07\x1b[2J\x1b[3;1H中文\x1b[31m!\x1b[8mABC\x1b[0mX".as_bytes(),
     );
     assert!(out.status.success());
@@ -48,7 +48,7 @@ fn themed_html_escapes_text_and_can_use_idle_session() {
 #[test]
 fn failures_do_not_echo_arguments_or_produce_snapshots() {
     for args in [
-        &["--session", "unknown-example"][..],
+        &["--snapshot", "--session", "unknown-example"][..],
         &["--config", "missing-example"],
         &["--config"],
     ] {
@@ -64,10 +64,14 @@ fn failures_do_not_echo_arguments_or_produce_snapshots() {
 }
 
 #[test]
-fn live_mode_is_explicit_and_requires_a_terminal() {
+fn conflicting_modes_and_removed_interactive_mode_are_rejected() {
     for args in [
         &["--connect"][..],
-        &["--html", "--connect"],
+        &["--window", "--gui"],
+        &["--html", "--snapshot"],
+        &["--snapshot", "--window"],
+        &["--html", "--gui"],
+        &["--snapshot", "--snapshot"],
         &["--connect", "--html"],
         &["--connect", "--config", SAMPLE, "--session", "monitor"],
     ] {
@@ -82,7 +86,7 @@ fn live_mode_is_explicit_and_requires_a_terminal() {
     )
     .unwrap();
     let out = snapshot(
-        &["--config", profile.path().to_str().unwrap()],
+        &["--snapshot", "--config", profile.path().to_str().unwrap()],
         b"still offline",
     );
     assert!(out.status.success());
@@ -98,7 +102,10 @@ fn snapshots_never_create_layout_or_log_files_even_when_configured() {
         "[workbench]\nlayout_file='layout.toml'\n[logging]\nautomatic=true\ndirectory='out'\n",
     )
     .unwrap();
-    let out = snapshot(&["--config", path.to_str().unwrap()], b"offline");
+    let out = snapshot(
+        &["--snapshot", "--config", path.to_str().unwrap()],
+        b"offline",
+    );
     assert!(out.status.success());
     assert!(out.stdout == b"offline\n");
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);

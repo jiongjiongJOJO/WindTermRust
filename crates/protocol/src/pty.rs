@@ -12,7 +12,8 @@ use windterm_terminal::TerminalOptions;
 use crate::{Endpoint, Error, Incoming, Reader};
 
 pub(crate) struct Process {
-    master: Box<dyn MasterPty + Send>,
+    master: Option<Box<dyn MasterPty + Send>>,
+    exit: Option<u32>,
     writer: SyncSender<Vec<u8>>,
     child: Box<dyn Child + Send + Sync>,
 }
@@ -113,7 +114,8 @@ impl Process {
         drop(pair.slave);
         Ok((
             Self {
-                master: pair.master,
+                master: Some(pair.master),
+                exit: None,
                 writer,
                 child,
             },
@@ -129,15 +131,31 @@ impl Process {
     }
 
     pub(crate) fn resize(&self, options: TerminalOptions) -> Result<(), Error> {
-        self.master.resize(size(options)).map_err(|_| Error::Resize)
+        if let Some(master) = &self.master {
+            master.resize(size(options)).map_err(|_| Error::Resize)?;
+        }
+        Ok(())
     }
 
     // EOF can precede the exit status. Never wait indefinitely on the UI thread.
     pub(crate) fn status(&mut self, timeout: Duration) -> Result<Option<u32>, Error> {
+        if self.exit.is_some() {
+            return Ok(self.exit);
+        }
         let start = Instant::now();
         loop {
             if let Some(status) = self.child.try_wait()? {
-                return Ok(Some(status.exit_code()));
+                self.exit = Some(status.exit_code());
+                // On Windows the pseudoconsole can keep its output pipe open
+                // after the child has exited. Close it off-thread: closing can
+                // itself wait for the bounded read queue to drain.
+                #[cfg(windows)]
+                if let Some(master) = self.master.take() {
+                    thread::Builder::new()
+                        .name("windterm-conpty-close".into())
+                        .spawn(move || drop(master))?;
+                }
+                return Ok(self.exit);
             }
             let left = timeout.saturating_sub(start.elapsed());
             if left.is_zero() {
@@ -150,7 +168,7 @@ impl Process {
 
 impl Drop for Process {
     fn drop(&mut self) {
-        if matches!(self.child.try_wait(), Ok(None)) {
+        if self.exit.is_none() && matches!(self.child.try_wait(), Ok(None)) {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }

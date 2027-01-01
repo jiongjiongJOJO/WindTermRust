@@ -1,4 +1,5 @@
 mod geometry;
+pub mod groups;
 mod persistence;
 
 pub use geometry::PaneArea;

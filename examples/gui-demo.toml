@@ -1,0 +1,21 @@
+# Linux / macOS 演示。仅打印合成的回放文本并等待回车。
+[workbench]
+language = "zh"
+timestamps = true
+[[sessions]]
+name = "Development"
+protocol = "shell"
+group = "Local"
+[sessions.connection]
+program = "/bin/sh"
+args = ["-c", "printf '$ cargo test\\n\\n  Running 3 tests\\n  test terminal ... ok\\n  test layout ... ok\\n  test protocol ... ok\\n\\n$ echo WindTermRust\\nWindTermRust   中文终端\\n\\n$ '; read answer"]
+[[sessions]]
+name = "Shell"
+protocol = "shell"
+startup = false
+group = "Local"
+[[sessions]]
+name = "Workspace"
+protocol = "tmux"
+group = "Remote"
+startup = false

@@ -9,8 +9,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-crossterm.workspace = true
-unicode-segmentation.workspace = true
 unicode-width.workspace = true
 windterm-protocol.workspace = true
 windterm-config.workspace = true
@@ -22,10 +20,10 @@ windterm-workbench.workspace = true
 tempfile.workspace = true
 
 [features]
-native = ["dep:eframe"]
+# Compatibility for existing build scripts. The desktop is always included.
+native = []
 
 [dependencies.eframe]
 version = "0.31"
-optional = true
 default-features = false
 features = ["default_fonts", "glow", "x11", "wayland"]

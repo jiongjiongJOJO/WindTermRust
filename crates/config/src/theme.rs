@@ -114,7 +114,7 @@ enum Base {
     Day,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct ThemeSpec {
     base: Base,

@@ -83,6 +83,7 @@ pub struct Connection {
     reader: Option<thread::JoinHandle<()>>,
     telnet: Option<Box<Telnet>>,
     eof: bool,
+    finished: bool,
 }
 
 fn connect(host: &str, port: u16) -> Result<TcpStream, Error> {
@@ -108,6 +109,15 @@ fn connect(host: &str, port: u16) -> Result<TcpStream, Error> {
 
 impl Connection {
     pub fn open(endpoint: &Endpoint, size: TerminalOptions) -> Result<Self, Error> {
+        Self::open_notifying(endpoint, size, None)
+    }
+
+    /// Optionally unpark a consumer after each read, including EOF.
+    pub fn open_notifying(
+        endpoint: &Endpoint,
+        size: TerminalOptions,
+        wake: Option<thread::Thread>,
+    ) -> Result<Self, Error> {
         endpoint.validate()?;
         let (tx, incoming) = mpsc::sync_channel(16);
         let (channel, reader): (Channel, Reader) = match endpoint {
@@ -119,6 +129,10 @@ impl Connection {
                 } else {
                     connect(host, *port)?
                 };
+                // Windows shutdown may race with a blocking read. Bound that
+                // read independently of peer traffic and the write timeout.
+                #[cfg(windows)]
+                stream.set_read_timeout(Some(Duration::from_millis(200)))?;
                 let reader = stream.try_clone()?;
                 (Channel::Network(stream), Box::new(reader))
             }
@@ -145,7 +159,10 @@ impl Connection {
             reader,
             tx,
             cancelled.clone(),
-            matches!(channel, Channel::Serial(_)),
+            matches!(channel, Channel::Serial(_))
+                || (cfg!(windows) && matches!(channel, Channel::Network(_))),
+            matches!(channel, Channel::Process(_)),
+            wake,
         )?;
         // Serial clones must release the device before reopen. TCP shutdown
         // wakes a blocking read. PTY reads instead end when the slave closes.
@@ -157,6 +174,7 @@ impl Connection {
             cancelled,
             telnet: (endpoint.protocol() == Protocol::Telnet).then(|| Box::new(Telnet::new(size))),
             eof: false,
+            finished: false,
         })
     }
 
@@ -200,12 +218,32 @@ impl Connection {
     /// Consume at most one queued read. Negotiation without display data
     /// returns Pending. A zero timeout performs a nonblocking poll.
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
+        if self.finished {
+            return Err(Error::Closed);
+        }
+        let event = self.poll_next(timeout)?;
+        self.finished = matches!(event, Event::Closed(_));
+        Ok(event)
+    }
+
+    fn poll_next(&mut self, timeout: Duration) -> Result<Event, Error> {
         let start = Instant::now();
         if !self.eof {
-            let bytes = match self.incoming.recv_timeout(timeout) {
-                Ok(result) => result?,
-                Err(RecvTimeoutError::Timeout) => return Ok(Event::Pending),
-                Err(RecvTimeoutError::Disconnected) => return Err(Error::Closed),
+            let bytes = loop {
+                let remaining = timeout.saturating_sub(start.elapsed());
+                #[cfg(windows)]
+                let remaining = if let Channel::Process(process) = &mut self.channel {
+                    process.status(Duration::ZERO)?;
+                    remaining.min(Duration::from_millis(25))
+                } else {
+                    remaining
+                };
+                match self.incoming.recv_timeout(remaining) {
+                    Ok(result) => break result?,
+                    Err(RecvTimeoutError::Timeout) if start.elapsed() < timeout => continue,
+                    Err(RecvTimeoutError::Timeout) => return Ok(Event::Pending),
+                    Err(RecvTimeoutError::Disconnected) => return Err(Error::Closed),
+                }
             };
             if !bytes.is_empty() {
                 let Some(telnet) = &mut self.telnet else {
@@ -239,10 +277,9 @@ impl Drop for Connection {
         if let Channel::Network(socket) = &self.channel {
             let _ = socket.shutdown(Shutdown::Both);
         }
+        // Release a full producer before joining a reader or dropping a PTY.
+        self.incoming = mpsc::channel().1;
         if let Some(task) = self.reader.take() {
-            // Release a producer blocked on a full queue. With cancellation
-            // set, at most one more send can be in flight.
-            let _ = self.incoming.try_recv();
             let _ = task.join();
         }
     }
@@ -252,22 +289,31 @@ fn start_reader(
     mut reader: Reader,
     tx: mpsc::SyncSender<Incoming>,
     cancelled: Arc<AtomicBool>,
-    serial: bool,
+    timed_reads: bool,
+    process: bool,
+    wake: Option<thread::Thread>,
 ) -> Result<thread::JoinHandle<()>, Error> {
     let task = thread::Builder::new()
         .name("windterm-read".into())
         .spawn(move || {
+            let publish = |event| {
+                let sent = tx.send(event);
+                if let Some(task) = &wake {
+                    task.unpark();
+                }
+                sent
+            };
             let mut buf = [0; 8192];
             while !cancelled.load(Ordering::Acquire) {
                 match reader.read(&mut buf) {
                     Ok(n) => {
-                        if tx.send(Ok(buf[..n].to_vec())).is_err() || n == 0 {
+                        if publish(Ok(buf[..n].to_vec())).is_err() || n == 0 {
                             break;
                         }
                     }
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                     Err(e)
-                        if serial
+                        if timed_reads
                             && matches!(
                                 e.kind(),
                                 io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
@@ -276,7 +322,11 @@ fn start_reader(
                         continue;
                     }
                     Err(e) => {
-                        let _ = tx.send(Err(e.into()));
+                        let _ = if process && e.kind() == io::ErrorKind::BrokenPipe {
+                            publish(Ok(Vec::new()))
+                        } else {
+                            publish(Err(e.into()))
+                        };
                         break;
                     }
                 }

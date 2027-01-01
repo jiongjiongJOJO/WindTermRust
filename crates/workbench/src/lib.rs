@@ -16,6 +16,7 @@ mod tree;
 pub use content::{SearchHit, TerminalView, matching_pair, outline, search, search_url, utc_time};
 pub use explorer::{ExplorerAction, ExplorerPanel, ExplorerSide, FileEdit};
 pub use files::{FileBrowserError, FileEntry, FileKind, LocalFileBrowser};
+pub use layout::groups::{Docks, GroupNode, Groups, Instance, Placement, TabInfo};
 pub use layout::{Direction, LayoutError, PaneArea, PaneId, Tab, TabId, WorkbenchLayout};
 pub use quick_connect::{QuickConnectError, QuickConnectRequest};
 pub use sftp::{RemoteSftpCommand, RemoteSftpOperation, SftpClient, TransferMethod};

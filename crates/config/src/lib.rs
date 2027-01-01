@@ -1,5 +1,7 @@
 //! Validated, bounded TOML configuration with named color themes.
 
+mod store;
+pub use store::ConfigFile;
 mod theme;
 mod workbench;
 
@@ -19,7 +21,7 @@ use windterm_terminal::{TerminalOptions, TerminalType};
 
 pub use theme::{ResolvedColors, Theme};
 use workbench::Logging;
-pub use workbench::{QuickAction, WorkbenchSettings};
+pub use workbench::{QuickAction, QuickCommand, WorkbenchSettings};
 
 const MAX_BYTES: usize = 1024 * 1024;
 
@@ -68,7 +70,7 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 struct TerminalSpec {
     columns: usize,
@@ -89,29 +91,33 @@ impl Default for TerminalSpec {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionProfile {
+    pub id: Option<String>,
+    #[serde(default)]
+    pub group: String,
+    pub theme: Option<String>,
     pub name: String,
     pub protocol: Protocol,
     #[serde(default = "enabled")]
     pub startup: bool,
-    connection: Option<ConnectionSpec>,
+    pub connection: Option<ConnectionSpec>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct ConnectionSpec {
-    host: Option<String>,
-    port: Option<u16>,
-    program: Option<String>,
-    device: Option<String>,
-    baud_rate: Option<u32>,
+pub struct ConnectionSpec {
+    pub host: Option<String>,
+    pub port: Option<u16>,
+    pub program: Option<String>,
+    pub device: Option<String>,
+    pub baud_rate: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    args: Vec<String>,
-    tmux_session: Option<String>,
-    proxy: Option<Proxy>,
-    ssh: Option<SshOptions>,
+    pub args: Vec<String>,
+    pub tmux_session: Option<String>,
+    pub proxy: Option<Proxy>,
+    pub ssh: Option<SshOptions>,
 }
 
 impl fmt::Debug for ConnectionSpec {
@@ -121,6 +127,25 @@ impl fmt::Debug for ConnectionSpec {
 }
 
 impl SessionProfile {
+    pub fn local() -> Self {
+        Self {
+            id: None,
+            group: String::new(),
+            theme: None,
+            name: "local".into(),
+            protocol: Protocol::Shell,
+            startup: true,
+            connection: None,
+        }
+    }
+
+    pub fn reference(&self) -> String {
+        match &self.id {
+            Some(id) => format!("id/{id}"),
+            None => format!("name/{}", self.name),
+        }
+    }
+
     /// Offline profiles need no target. All live targets except the default
     /// local shell must be explicitly supplied.
     pub fn endpoint(&self) -> Result<Endpoint, ConfigError> {
@@ -205,7 +230,7 @@ fn enabled() -> bool {
     true
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 struct FileConfig {
     theme: String,
@@ -224,17 +249,12 @@ impl Default for FileConfig {
             workbench: WorkbenchSettings::default(),
             logging: Logging::default(),
             themes: BTreeMap::new(),
-            sessions: vec![SessionProfile {
-                name: "local".into(),
-                protocol: Protocol::Shell,
-                startup: true,
-                connection: None,
-            }],
+            sessions: vec![SessionProfile::local()],
         }
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Config {
     file: FileConfig,
     base: PathBuf,
@@ -321,6 +341,26 @@ impl Config {
         {
             return Err(ConfigError::SessionLimit);
         }
+        let mut ids = std::collections::BTreeSet::new();
+        for profile in &file.sessions {
+            if profile.group.len() > 120
+                || profile.group.chars().any(char::is_control)
+                || profile.id.as_ref().is_some_and(|id| {
+                    id.is_empty()
+                        || id.len() > 80
+                        || !id
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+                        || !ids.insert(id)
+                })
+                || profile
+                    .theme
+                    .as_ref()
+                    .is_some_and(|name| !themes.contains_key(name))
+            {
+                return Err(ConfigError::InvalidWorkbench);
+            }
+        }
         let config = Self {
             file,
             base: PathBuf::new(),
@@ -330,6 +370,23 @@ impl Config {
         // Validate profiles before allocating any grids, using the manager's naming rules.
         config.create_profiles()?;
         Ok(config)
+    }
+
+    /// Validate a draft without changing live profiles, theme or base directory.
+    pub fn revised(
+        &self,
+        settings: WorkbenchSettings,
+        sessions: Vec<SessionProfile>,
+        automatic_log: bool,
+    ) -> Result<Self, ConfigError> {
+        let mut file = self.file.clone();
+        file.sessions = sessions;
+        file.workbench = settings;
+        file.logging.automatic = automatic_log;
+        let mut updated = Self::validate(file)?;
+        updated.base.clone_from(&self.base);
+        updated.to_toml()?;
+        Ok(updated)
     }
 
     pub fn terminal(&self) -> TerminalOptions {

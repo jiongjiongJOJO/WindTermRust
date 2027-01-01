@@ -100,6 +100,39 @@ fn local_browser_confines_operations_and_keeps_listing_deterministic() {
     assert_eq!(fs::read(temp.path().join("copy.txt")).unwrap(), b"two");
 }
 
+#[cfg(windows)]
+#[test]
+fn absolute_paths_accept_children_but_reject_sibling_directories() {
+    let temp = tempdir().unwrap();
+    let root = temp.path().join("root");
+    let child = root.join("child");
+    let sibling = temp.path().join("root-other");
+    fs::create_dir_all(&child).unwrap();
+    fs::create_dir(&sibling).unwrap();
+    let mut browser = LocalFileBrowser::new(&root).unwrap();
+    browser.change_dir(&child).unwrap();
+    let file = child.join("data");
+    browser.create_file(&file, b"ok").unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"ok");
+    assert_eq!(
+        browser.change_dir(&sibling),
+        Err(FileBrowserError::OutsideRoot)
+    );
+    assert_eq!(
+        browser.change_dir(root.join("..").join("root-other")),
+        Err(FileBrowserError::OutsideRoot)
+    );
+    assert!(matches!(
+        browser.create_file(sibling.join("outside"), b"no"),
+        Err(FileBrowserError::OutsideRoot)
+    ));
+    assert!(!sibling.join("outside").exists());
+    assert_eq!(browser.current(), child.canonicalize().unwrap());
+    browser.delete(&file).unwrap();
+    browser.change_dir(&root).unwrap();
+    assert_eq!(browser.current(), browser.root());
+}
+
 #[test]
 fn remote_sftp_command_uses_literal_arguments_and_batch_script() {
     let command = RemoteSftpCommand::build(

@@ -1,6 +1,6 @@
 # WindTermRust
 
-用 Rust 分阶段实现跨平台终端。默认从标准输入读取 VT 字节流，导出纯文本或静态 HTML 快照。交互模式支持单会话终端和多会话工作台，可浏览文件、传输文件、搜索回滚内容、记录输出并恢复布局。
+WindTermRust 是基于 Rust、eframe 和 egui 的跨平台桌面终端。直接运行即打开工作台和本地 Shell。文件面板在左，独立标签组和终端在中间，会话树与大纲在右，底部是发送器、传输、独立 Shell、已打开会话、快捷命令和状态栏。
 
 [功能对照与分期](docs/features.md) 按上游公开 README 的 59 个功能条目逐行登记，另列快捷键、性能场景和远期规划。项目仅对照公开功能清单，独立编写实现，通用依赖通过 Cargo 引用。[上游 README](https://github.com/kingToolbox/WindTerm/blob/a8336c1d1e3dd1a981500dae8ef9eb42066de95f/README.md#license) 说明 WindTerm 部分开源，已发布的源码除第三方目录外采用 Apache-2.0。该说明只描述上游。
 
@@ -11,11 +11,12 @@
 需要 Rust 1.85 或以上版本和 Cargo。格式检查和静态检查分别需要 rustfmt、Clippy。以下示例适用于 Bash 或 Zsh。
 
 ```sh
+cargo run --locked -p windterm
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all -- --check
 
-printf 'ready\r\n\033[32m你好\033[0m\033[2;7HOK' | cargo run --quiet --locked -p windterm
+printf 'ready\r\n\033[32m你好\033[0m\033[2;7HOK' | cargo run --quiet --locked -p windterm -- --snapshot
 ```
 
 预期输出中，两个汉字共占四列，`OK` 从第七列开始。
@@ -34,78 +35,52 @@ printf '\033[1;36mWindTermRust\033[0m\r\n\033[38;2;255;175;95m终端预览\033[0
 
 工具读到 EOF 后生成一次快照。普通输出保留前导空白与中间空行，省略每行末尾的空格及底部空行。HTML 输出保留整张网格、配色、字形属性和当前可见光标，不包含脚本或外部资源。两种输出都不含回滚历史。传入 `--session monitor` 可显式启用示例中的第二个内存会话。省略 `--config` 时使用内置默认值。
 
-## 交互终端
-
-在终端中运行第一条命令即可打开本地 Shell。第二条显式选择[六种通道示例](examples/live.toml)中的 TCP 会话，需要本机先有对应服务。按 `Ctrl+]` 断开，或正常退出子进程。
+## 桌面工作台
 
 ```sh
-cargo run --locked -p windterm -- --connect
-cargo run --locked -p windterm -- --config examples/live.toml --session stream --connect
+cargo run --locked -p windterm
+cargo run --locked -p windterm -- --config examples/workbench.toml
+cargo run --locked -p windterm -- --config examples/live.toml --session stream
 ```
 
-交互模式需要标准输入和输出均为终端，与 `--html` 互斥。省略 `--session` 时只打开第一个启用项。显式选择可打开 `startup = false` 的会话。仅使用可信配置，Shell 会按配置启动本地程序。外层终端决定实时行列数，VT 屏幕按主题重绘，结束后恢复外层终端。
+无参数、`--window` 和 `--gui` 进入同一个窗口。原单会话控制台和字符工作台已移除。`--session NAME` 仅打开指定配置，跳过布局恢复。系统默认 Shell 使用 PTY 或 ConPTY。选择配置会按对应协议实际连接，连接失败时在标签下方显示状态，可用刷新按钮重连。仅做离线转换时请指定 `--snapshot` 或 `--html`，两者都从标准输入读取 VT 数据，不打开通道。
 
-### 工作台
+![中文深色工作台，使用合成回放](docs/screenshots/gui-dark.png)
 
-用 `--gui` 打开多会话工作台。它使用当前终端作为跨平台渲染适配器，左侧显示会话树，顶栏显示标签，终端区域继续使用同一套 VT 屏幕。启动配置中所有 `startup = true` 的会话会建立独立标签，通道失败时保留可读的离线会话状态。
+[浅色工作台](docs/screenshots/gui-light.png) · [上二下一分屏](docs/screenshots/gui-three.png) · [命令面板](docs/screenshots/gui-commands.png)
 
-```sh
-cargo run --locked -p windterm -- --config examples/live.toml --gui
-```
+在 Linux 或 macOS 上可用 `cargo run --locked -p windterm -- --config examples/gui-demo.toml` 查看合成回放。示例只打印演示内容，不会执行画面里的测试命令。
 
-工作台快捷键包括 `Ctrl+Tab` 切换标签、`Ctrl+S` 将另一个标签放入分屏、`Ctrl+W` 关闭当前标签、`Ctrl+]` 退出。核心状态位于 [`windterm-workbench`](crates/workbench/src/lib.rs)，桌面渲染器只负责输入、重绘和会话轮询。此阶段没有加入窗口工具包，因此 `--gui` 是终端桌面适配器，原生窗口后端仍待平台验收。
+### 常用操作
 
-### 快捷栏与回滚
-
-用两个本地标签试用分屏、搜索和布局恢复。
-
-```sh
-cargo run --locked -p windterm -- --gui --config examples/workbench.toml
-```
-
-点击快捷栏或按对应功能键。按 `[workbench].quick_bar` 中的顺序绑定 F1 至 F12，最多 12 项，不可重复。空数组禁用快捷栏按钮。可用操作和默认顺序见下表。
-
-| 默认按键 | 配置项 | 行为 |
-| --- | --- | --- |
-| F1 或 Ctrl+F | `search` | 搜索当前屏幕和回滚中的可见文字，逐行区分大小写，最多预览 4096 处匹配。上下键切换，Enter 展开所在区段并定位，Esc 取消 |
-| F2 | `outline` | 按空行、标题和常见命令提示符划分区段。上下键选择，空格切换折叠，左右键收起或展开，Enter 跳转 |
-| F3 | `fold` | 切换定位区段或视口中首个可折叠区段。标题后的行数显示为 `[+N]` |
-| F4 | `timestamps` | 切换当前会话的 UTC 行时间，取该行首次写入时间。配置 `timestamps = true` 可默认开启 |
-| F5 | `log` | 开始或停止记录当前会话。录制中显示 `[REC]` |
-| F6 / F7 | `next-tab` / `next-pane` | 切换标签或分屏焦点，也可以点击标签或分屏 |
-| F8 或 Ctrl+S / Alt+S | `split` / `split-horizontal` | 把未显示的标签放到右侧或下方。Alt+- 和 Alt+= 调整分隔位置，窗口过小时只显示焦点分屏 |
-| Ctrl+E / Ctrl+W / Esc | `files` / `close-tab` / `follow` | 打开文件面板、关闭标签或返回实时输出 |
-
-在分屏内滚轮滚动，或按 Shift+PageUp、Shift+PageDown 翻页。每个标签独立保留滚动位置。搜索和折叠仅改变显示。工作台收到终端的括号粘贴事件后显示预览，支持上下键、翻页键、Home 和 End。Enter 确认一次，Esc 取消。保留换行和制表符，过滤其余控制字符，最大 1 MiB。外层终端需支持括号粘贴。
-
-### 日志与布局恢复
-
-参见 [工作台示例](examples/workbench.toml)。相对路径以配置文件所在目录为基准。无配置文件时手动日志写入当前目录下的 `windterm-logs`。
-
-- `[logging]` 中的 `automatic` 默认关闭，开启后用于 `--gui` 和 `--connect` 的实时通道。每次开始在 `directory` 中创建独立子目录，按编号写入 UTF-8 文本。只记录接收流中可见的输出字符、制表符和换行，包含对端显示的回显。隐藏文字、控制序列和本地按键事件不写入。每段最多 `max_bytes` 字节（4 至 1073741824，默认 4194304），每次录制保留最近 `keep_files` 段（1 至 64，默认 5）。
-- `[workbench]` 中指定独立的 `layout_file` 后，工作台启动和布局变化时原子保存标签顺序、分屏方向、比例和焦点。下次按会话名重建，重新打开通道。配置顺序可改变，启动项集合改变或文件缺失时使用当前启动项。文件损坏时保留原文件并停用本次写回。移走布局文件即可恢复初始布局。屏幕、回滚和临时对话框不持久化。
-- 离线快照始终不读写布局或会话日志。
-
-#### 资源管理器
-
-在 `--gui` 中按 `Ctrl+E` 打开当前标签的文件面板。本地根目录为启动工作台时的工作目录。配置了目标的 `sftp` 标签会通过系统 `sftp` 客户端另外读取远端初始目录 `.`，其他标签只显示本地列表。面板和交互终端各自维护当前目录。
-
-| 按键 | 操作 |
+| 操作 | 入口 |
 | --- | --- |
-| `Tab` | 切换本地和远端。窄屏只显示当前侧 |
-| `↑`、`↓`、`Home`、`End` | 移动选择 |
-| `Enter`、`Backspace` | 进入目录、返回上级，最多返回初始目录 |
-| `r` | 刷新列表 |
-| `c` | 将选中的普通文件复制到另一侧当前目录，保留同名目标 |
-| `x` | 取消列表请求或尚未开始发布的传输 |
-| `Esc`、`Ctrl+E` | 隐藏面板，后台任务继续运行 |
+| 新建本地 Shell 或会话配置 | `Ctrl+Shift+T` 或 `Ctrl+Shift+N`，macOS 使用 Command 代替 Ctrl |
+| 切换及关闭 | `Ctrl+Tab`、`Ctrl+Shift+W`。关闭最后一个标签显示欢迎页 |
+| 分屏与合并 | `Ctrl+Shift+D` 向右、`Ctrl+Shift+E` 向下。也可拖动标签到目标窗格四边或标签栏，拖动分隔条调整比例。用窗口菜单合并 |
+| 命令面板、偏好设置 | `Ctrl+Shift+P`、`Ctrl+,`。F1 至 F12 按 `workbench.quick_bar` 顺序绑定动作 |
+| 搜索和回滚 | `Ctrl+Shift+F` 查找当前会话、`Ctrl+Shift+G` 跨标签查找。滚轮、Shift 加翻页键、大纲和查找预览可定位历史行 |
+| 复制与粘贴 | 拖选后复制，无选区时 Ctrl+C 发送中断。使用系统粘贴快捷键，多行、制表符或多目标先预览 |
+| 编辑与发送 | `Shift+Enter` 切换本地行编辑。发送器可选行尾。已打开会话中选择同步目标，状态栏可停止同步 |
+| 保存布局 | `Ctrl+Shift+S` 或退出窗口。视图菜单可恢复关闭的面板，专注模式保留停靠尺寸 |
 
-每个标签同时执行一个操作。下载按本地临时文件长度显示进度，长时间上传约每三秒另查一次远端临时文件大小。传输结束核对字节数，再以原文件名发布并刷新目标列表。上传依赖服务端支持硬链接，无法建立时会停止发布。取消或失败时清理临时文件，远端断连可能导致清理失败，面板会提示。列表按 OpenSSH 长格式解析，限 8 MiB，目录与符号链接不参与传输。
+### 配置、日志与布局
 
-Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_SERVER` 为本机 `sftp-server` 可执行文件的绝对路径，运行 `cargo test --locked -p windterm-workbench openssh_local_round_trip` 验证 OpenSSH 在两个临时目录之间的文件往返。
+默认配置在 Linux 的 `$XDG_CONFIG_HOME/WindTermRust/settings.toml`（未设置时使用 `~/.config`）、macOS 的 `~/Library/Application Support/WindTermRust/settings.toml` 或 Windows 的 `%APPDATA%\WindTermRust\settings.toml`。可用 `--config FILE` 指定另一份配置。应用或保存会校验并重写 TOML，注释和原有格式不会保留。文件被外部修改时保存失败，避免覆盖。旧配置无需新字段即可读取。
 
+- `[workbench]` 中 `light_ui` 控制界面主题，`ui_size` 与 `font_size` 分别控制控件和终端字号。`line_numbers`、`timestamps`、`copy_on_select`、`right_paste`、`middle_paste`、`hide_pointer` 控制显示与输入。`language` 可用 `en` 或 `zh`。部分状态与提示仍使用英文。
+- `[[workbench.commands]]` 支持 `group`、`icon`、`label`、`text`。点击后预览目标与文本，确认才发送。该列表与功能键动作分开保存。
+- `[[sessions]]` 可选 `id`、`group`、`theme`。配置与运行实例分离，双击同一配置可以新建独立连接。编辑保存后，原有连接继续使用打开时的设置。
+- 默认在配置文件旁保存 `*.layout.v2.toml`。已配置 `workbench.layout_file` 时，在该路径后追加 `.v2.toml`，仅在新文件不存在时尝试迁移旧布局，原文件保留。布局只保存标签引用、标题、颜色、分组、焦点和停靠信息。缺失配置跳过并提示，未设自动启动的配置恢复为断开状态。设置 `choose_sessions = true` 从欢迎页开始。
+- `[logging]` 的 `automatic` 默认关闭，启用后向 `directory` 保存分段记录。可在会话菜单中手动切换。
 
-工作台的本地文件浏览器把操作限制在选定根目录内，支持列出、进入目录、新建文件或目录、复制、改名和删除空目录。远端部分提供经过校验的 OpenSSH SFTP 批处理命令描述，认证和进程生命周期仍由调用方管理，工作台不会接收或保存凭据。
+### 文件与传输
+
+左侧从进程启动目录开始。双击进入目录，使用返回、上级、刷新或路径栏导航。右键可复制路径、改名或确认删除，Ctrl 点击标记多项。连接支持的 SSH 或 SFTP 会话后，点远程按钮开始枚举。传输前选择 SFTP 或 SCP 及重名处理方式，底部传输页显示各实例的进度，可取消或重试。每个实例同时处理一项文件任务。外部服务互操作和平台差异见[验收记录](HANDOFF.md)。
+
+批处理保留 `--modem x|y|z send|receive FILE`，仅适用 TCP 或串口。XModem 接收可附加 `--size BYTES`。
+
+### 协议
 
 | `protocol` | `connection` 字段 | 实现和范围 |
 | --- | --- | --- |
@@ -118,10 +93,6 @@ Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_
 
 `host` 接受裸 IP 地址、主机名或简单别名。SSH 和 SFTP 需要对应的系统客户端已能在严格主机校验及批处理模式下连接目标。省略端口时沿用系统客户端设置。目标和程序作为独立参数传递，错误提示不包含目标及底层进程输出。通道打开表示本地客户端已启动，远端建立失败会通过客户端退出状态报告。
 
-### 验证范围
-
-自动测试在本机完成，TCP 和 Telnet 使用随机回环端口，Unix 上用真实 PTY 验证交互、窗口同步、退出、连续大块回显和虚拟串口重开。OpenSSH 参数构造测试不需要服务端。Linux 已另用隔离的回环服务验证 SSH 输入与远端窗口变化，以及 SFTP 在临时目录中上传、改名、下载、逐字节比对和删除。Windows 和 macOS 已交叉编译检查，仍需平台实机验证。物理串口和桌面窗口尚未验收。
-
 ## 工作区与数据流
 
 | 成员 | 职责 | 测试 |
@@ -131,7 +102,7 @@ Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_
 | [windterm-session](crates/session/src/lib.rs) | 会话 ID、顺序、焦点、生命周期、尺寸和独立终端 | [会话行为](crates/session/tests/sessions.rs)、[连接生命周期](crates/session/tests/live.rs) |
 | [windterm-config](crates/config/src/lib.rs) | TOML 读写与校验、命名主题、颜色解析、启动配置 | [配置及配色](crates/config/tests/config.rs) |
 | [windterm-workbench](crates/workbench/src/lib.rs) | 标签、分屏、会话树、快速连接、资源管理器和 SFTP 传输任务 | [工作台行为](crates/workbench/tests/workbench.rs)、[SFTP 测试](crates/workbench/src/sftp/tests.rs) |
-| [windterm](apps/windterm/src/main.rs) | 快照导出、交互式输入、工作台适配器与增量绘制 | [离线命令行](apps/windterm/tests/cli.rs)、[嵌套 PTY](apps/windterm/tests/live.rs) |
+| [windterm](apps/windterm/src/main.rs) | 快照导出、交互式输入、工作台适配器与增量绘制 | [离线命令行](apps/windterm/tests/cli.rs)、[桌面交互](apps/windterm/src/gui/tests.rs) |
 
 `Config::load` 或 `Config::from_toml` 校验完整配置，`create_sessions` 按顺序建立会话。调用 `SessionManager::feed` 传入字节，使用 `Session::terminal` 读取渲染状态。直接使用终端库时，`Terminal::default()` 即可接收 `feed(&[u8])`。终端层不依赖文件格式、UI 或传输层。
 
@@ -142,7 +113,7 @@ Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_
 - `Style` 保存默认色、索引色或 RGB 和字形属性。`Theme::resolve` 在渲染时处理色板、反色和隐藏。切换配色后重绘即可，无需重放输入。光标支持块状、下划线、竖线以及可见和闪烁状态。
 - `take_dirty_rows` 返回并清除待重绘行的左闭右开区间。首次绘制、切屏和尺寸变化触发全屏刷新。外部主题变化由调用方触发全屏刷新。
 - 只有主屏全宽全高的正常向上滚动进入有界回滚。缩小高度时优先保留光标可见，改变宽度会截断或补空，裁切处清理残缺的双列字形。当前不重排历史段落。
-- 交互命令行按当前模式编码方向键、功能键、鼠标点击与移动、括号粘贴。仅实现常用 VT 子集，尚无完整终端型号仿真或 vttest 兼容性结论。
+- 桌面终端按当前模式编码方向键、功能键、鼠标点击与移动、括号粘贴。仅实现常用 VT 子集，尚无完整终端型号仿真或 vttest 兼容性结论。
 
 ### 会话生命周期
 
@@ -158,8 +129,8 @@ Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_
 | `theme` | 默认 `night`，可选 `day` 或自定义名称 |
 | `[themes.名称]` | `base` 选 `night` 或 `day`。可覆盖 `foreground`、`background`、`cursor` 与 16 项 `palette`，颜色格式均为 `"#RRGGBB"` |
 | `[[sessions]]` | 省略时使用一个名为 `local` 的 Shell 会话。显式声明时每项需有唯一的 `name` 和 `protocol`。名称区分大小写，限 1 至 80 个字符，无首尾空白及控制字符 |
-| `protocol` | `shell`、`ssh`、`sftp`、`telnet`、`tcp`、`tmux`、`serial`。其中 `tmux` 目前仅作类型标记 |
+| `protocol` | `shell`、`ssh`、`sftp`、`telnet`、`tcp`、`tmux`、`serial`。另支持 `custom` 自定义进程 |
 | `connection` | 按上表填写。离线模式可以省略，提供时校验字段与协议是否匹配 |
-| `startup` | 默认 `true`，离线模式按顺序启动内存会话，交互模式只连接选中项。全部关闭时需显式选择会话 |
+| `startup` | 默认 `true`，离线模式按顺序启动内存会话，未恢复布局时桌面按配置启动。全部关闭时显示欢迎页 |
 
 文件上限 1 MiB，最多 256 个会话，启动视口合计最多 1048576 格。未知字段、重复名称、无效尺寸和配色会返回错误。错误信息不回显配置原文。`Config::select_theme` 切换当前主题，`Config::to_toml` 可导出配置，`save_new` 写入新文件并拒绝覆盖已有文件。运行中会话的屏幕、临时改名及布局不会自动写回文件。

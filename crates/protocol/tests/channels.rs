@@ -24,13 +24,23 @@ fn receive(connection: &mut Connection, count: usize) -> Vec<u8> {
 }
 
 fn until_closed(connection: &mut Connection) -> (Vec<u8>, Option<u32>) {
+    drain_until_closed(connection, |_, _| {})
+}
+
+fn drain_until_closed(
+    connection: &mut Connection,
+    mut on_data: impl FnMut(&mut Connection, &[u8]),
+) -> (Vec<u8>, Option<u32>) {
     let mut bytes = Vec::new();
     let start = Instant::now();
     loop {
         assert!(start.elapsed() < LIMIT, "exit deadline");
         match connection.poll(Duration::from_millis(50)).unwrap() {
             Event::Pending => (),
-            Event::Data(chunk) => bytes.extend(chunk),
+            Event::Data(chunk) => {
+                on_data(connection, &chunk);
+                bytes.extend(chunk);
+            }
             Event::Closed(code) => return (bytes, code),
         }
     }
@@ -216,4 +226,79 @@ fn dropping_a_channel_with_a_full_queue_does_not_wait_for_the_peer() {
     std::thread::sleep(Duration::from_millis(50));
     drop(connection);
     producer.join().unwrap();
+}
+
+#[test]
+fn repeatedly_cancel_idle_and_full_tcp_readers() {
+    let start = Instant::now();
+    for i in 0..50 {
+        let (channel, mut peer) = loopback(false);
+        if i % 2 == 0 {
+            peer.write_all(&[42; 16384]).unwrap();
+        }
+        drop(channel);
+        assert_eq!(peer.read(&mut [0]).unwrap_or(0), 0);
+    }
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
+
+#[cfg(any(windows, unix))]
+#[test]
+fn child_status_follows_the_last_byte_even_on_immediate_exit() {
+    for large in [false, true] {
+        #[cfg(windows)]
+        let endpoint = Endpoint::Shell {
+            program: Some("cmd.exe".into()),
+            args: vec!["/d".into(), "/c".into(), if large {
+                "(for /l %i in (1,1,5000) do @echo 0123456789abcdefghijklmnopqrstuvwxyz) & echo FINAL-MARK & exit /b 7"
+            } else { "echo FINAL-MARK & exit /b 7" }.into()],
+        };
+        #[cfg(unix)]
+        let endpoint = Endpoint::Shell {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), if large {
+                "i=0; while [ $i -lt 5000 ]; do echo 0123456789abcdefghijklmnopqrstuvwxyz; i=$((i+1)); done; echo FINAL-MARK; exit 7"
+            } else { "echo FINAL-MARK; exit 7" }.into()],
+        };
+        let options = TerminalOptions::default();
+        let mut connection = Connection::open(&endpoint, options).unwrap();
+        let mut terminal = windterm_terminal::Terminal::new(options);
+        let start = Instant::now();
+        // ConPTY can query the initial cursor position before starting the child.
+        // Reply through the real parser, even when a query spans multiple reads.
+        let (data, code) = drain_until_closed(&mut connection, |connection, chunk| {
+            terminal.feed(chunk);
+            let reply = terminal.take_replies();
+            if !reply.is_empty() {
+                connection.send(&reply).unwrap();
+            }
+        });
+        assert_eq!(code, Some(7));
+        assert!(data.windows(10).any(|s| s == b"FINAL-MARK"));
+        if large {
+            assert!(data.len() > 128 * 1024);
+        } else {
+            assert!(start.elapsed() < Duration::from_secs(2));
+        }
+        assert!(matches!(
+            connection.poll(Duration::ZERO),
+            Err(Error::Closed)
+        ));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn fifty_short_pty_runs_each_drain_and_reap() {
+    for _ in 0..50 {
+        let mut channel = Connection::open(
+            &Endpoint::Shell {
+                program: Some("/bin/sh".into()),
+                args: vec!["-c".into(), "printf done; exit 7".into()],
+            },
+            TerminalOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(until_closed(&mut channel), (b"done".to_vec(), Some(7)));
+    }
 }

@@ -276,7 +276,7 @@ impl LocalFileBrowser {
             return Err(FileBrowserError::InvalidPath);
         }
         if path.is_absolute() {
-            if path.starts_with(&self.root) {
+            if self.has_root_prefix(path) {
                 Ok(path.to_owned())
             } else {
                 Err(FileBrowserError::OutsideRoot)
@@ -293,6 +293,35 @@ impl LocalFileBrowser {
             }
             Ok(self.current.join(path))
         }
+    }
+
+    fn has_root_prefix(&self, path: &Path) -> bool {
+        if path.starts_with(&self.root) {
+            return true;
+        }
+        // Windows canonicalize returns a verbatim prefix. Accept its ordinary
+        // spelling for the lexical check only. Keep the original path so that
+        // canonical_in_root still checks the resolved target or parent.
+        #[cfg(windows)]
+        {
+            use std::path::Prefix;
+
+            let mut input = path.components();
+            let mut root = self.root.components();
+            let (Some(Component::Prefix(a)), Some(Component::Prefix(b))) =
+                (input.next(), root.next())
+            else {
+                return false;
+            };
+            let same_volume = match (a.kind(), b.kind()) {
+                (Prefix::Disk(x), Prefix::VerbatimDisk(y)) => x == y,
+                (Prefix::UNC(s, p), Prefix::VerbatimUNC(t, q)) => s == t && p == q,
+                _ => false,
+            };
+            return same_volume && root.all(|part| input.next() == Some(part));
+        }
+        #[cfg(not(windows))]
+        false
     }
 }
 

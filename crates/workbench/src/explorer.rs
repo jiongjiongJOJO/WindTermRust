@@ -98,6 +98,50 @@ impl ExplorerPanel {
         Ok(panel)
     }
 
+    /// Copy dropped regular files using the browser's no-clobber path.
+    /// Refresh after partial failure so completed copies are always visible.
+    pub fn copy_into_local(&mut self, files: &[PathBuf]) -> Result<(), Error> {
+        if self.side != ExplorerSide::Local || self.is_busy() {
+            return Err(Error::Busy);
+        }
+        let result = files.iter().try_for_each(|path| {
+            let name = path.file_name().ok_or(Error::InvalidPath)?;
+            self.browser.copy(path, name).map(|_| ())
+        });
+        self.local.replace(self.browser.list()?);
+        self.error = result.err();
+        result
+    }
+
+    /// Navigate using the same confined browser and remote listing worker
+    /// as keyboard navigation. Failed changes leave the last listing intact.
+    pub fn navigate(&mut self, path: PathBuf) -> Result<(), Error> {
+        if self.is_busy() {
+            return Err(Error::Busy);
+        }
+        match self.side {
+            ExplorerSide::Remote => self.load_remote(path),
+            ExplorerSide::Local => {
+                let mut browser = self.browser.clone();
+                browser.change_dir(path)?;
+                self.local.replace(browser.list()?);
+                self.browser = browser;
+                self.error = None;
+                Ok(())
+            }
+        }
+    }
+
+    /// Start remote enumeration only after the user explicitly opens that side.
+    pub fn open_remote(&mut self, client: SftpClient) -> Result<(), Error> {
+        if self.is_busy() {
+            return Err(Error::Busy);
+        }
+        self.client = Some(client);
+        self.side = ExplorerSide::Remote;
+        self.load_remote(self.directory(self.side).to_owned())
+    }
+
     pub fn side(&self) -> ExplorerSide {
         self.side
     }
@@ -453,5 +497,33 @@ impl ExplorerPanel {
         };
         self.pending = None;
         self.error = result.err();
+    }
+}
+
+#[cfg(test)]
+mod desktop_tests {
+    use super::*;
+    #[test]
+    fn dropped_files_are_never_overwritten_and_failed_navigation_preserves_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("target");
+        std::fs::create_dir(&target).unwrap();
+        let source = dir.path().join("文档");
+        std::fs::write(&source, b"before").unwrap();
+        let mut panel =
+            ExplorerPanel::new(LocalFileBrowser::new(dir.path()).unwrap(), None).unwrap();
+        panel.navigate(target.clone()).unwrap();
+        panel
+            .copy_into_local(std::slice::from_ref(&source))
+            .unwrap();
+        std::fs::write(&source, b"after").unwrap();
+        assert!(panel.copy_into_local(&[source]).is_err());
+        assert_eq!(std::fs::read(target.join("文档")).unwrap(), b"before");
+        assert!(panel.navigate(target.join("missing")).is_err());
+        assert_eq!(
+            panel.directory(ExplorerSide::Local),
+            target.canonicalize().unwrap()
+        );
+        assert_eq!(panel.entries(ExplorerSide::Local).len(), 1);
     }
 }

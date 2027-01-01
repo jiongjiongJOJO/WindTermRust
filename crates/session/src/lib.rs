@@ -368,6 +368,15 @@ impl SessionManager {
         Ok(())
     }
 
+    /// Drain VT replies when the transport is owned by a background worker.
+    pub fn take_replies(&mut self, id: SessionId) -> Result<Vec<u8>, SessionError> {
+        Ok(self
+            .get_mut(id)?
+            .terminal_mut()
+            .ok_or(SessionError::NotRunning)?
+            .take_replies())
+    }
+
     /// Consume this session's pending repaint range, if it has a screen.
     pub fn take_dirty_rows(&mut self, id: SessionId) -> Result<Option<Range<usize>>, SessionError> {
         Ok(self
