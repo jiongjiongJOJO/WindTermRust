@@ -5,6 +5,6 @@ Comment=Cross-platform terminal workbench
 Exec=windterm --window
 Icon=io.github.windterm.WindTermRust
 Terminal=false
-Categories=System;TerminalEmulator;Network;
+Categories=System;TerminalEmulator;
 StartupNotify=true
 Keywords=terminal;ssh;sftp;serial;

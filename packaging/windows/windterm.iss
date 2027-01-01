@@ -1,13 +1,13 @@
 ; Inno Setup script. The release job supplies AppVersion, AppArch and
-; SourceDir with /D switches. Defaults make local packaging predictable.
+; PayloadDir with /D switches. Defaults make local packaging predictable.
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
 #ifndef AppArch
   #define AppArch "x64"
 #endif
-#ifndef SourceDir
-  #define SourceDir "build"
+#ifndef PayloadDir
+  #define PayloadDir "build"
 #endif
 
 [Setup]
@@ -25,14 +25,19 @@ OutputDir=dist
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+#if AppArch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 PrivilegesRequired=lowest
 ChangesAssociations=no
 
 [Files]
-Source: "{#SourceDir}\windterm.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
+Source: "{#PayloadDir}\windterm.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Icons]
 Name: "{group}\WindTermRust"; Filename: "{app}\windterm.exe"; Parameters: "--window"

@@ -1,11 +1,11 @@
 app-id: io.github.windterm.WindTermRust
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '50'
 sdk: org.gnome.Sdk
 command: windterm
-rename-icon: io.github.windterm.WindTermRust
 finish-args:
   - --share=ipc
+  - --share=network
   - --socket=wayland
   - --socket=fallback-x11
   - --socket=pulseaudio

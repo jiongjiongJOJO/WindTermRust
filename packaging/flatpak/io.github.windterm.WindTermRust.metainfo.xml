@@ -4,8 +4,10 @@
   <name>WindTermRust</name>
   <summary>Cross-platform terminal workbench</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>Apache-2.0</project_license>
-  <developer_name>WindTermRust maintainers</developer_name>
+  <project_license>LicenseRef-Unknown</project_license>
+  <developer id="io.github.windterm">
+    <name>WindTermRust maintainers</name>
+  </developer>
   <description>
     <p>A Rust terminal client and session workbench for local shells and remote sessions.</p>
   </description>

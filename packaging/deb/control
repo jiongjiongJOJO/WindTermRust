@@ -4,7 +4,8 @@ Section: net
 Priority: optional
 Architecture: @ARCH@
 Maintainer: WindTermRust maintainers <maintainers@windterm.example>
-Depends: libc6, libgl1, libwayland-client0, libx11-6
+Depends: @SHLIBS@, libegl1, libgl1, libwayland-client0, libx11-6, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrandr2
+Recommends: openssh-client
 Description: cross-platform terminal workbench
  WindTermRust is a terminal client and session workbench implemented in Rust.
  It supports local shells and SSH, SFTP, Telnet, TCP, and serial sessions.
