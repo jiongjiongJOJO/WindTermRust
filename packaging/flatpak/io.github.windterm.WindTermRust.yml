@@ -1,0 +1,33 @@
+app-id: io.github.windterm.WindTermRust
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: windterm
+rename-icon: io.github.windterm.WindTermRust
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=home
+modules:
+  - name: windterm
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 windterm /app/bin/windterm
+      - install -Dm644 io.github.windterm.WindTermRust.desktop /app/share/applications/io.github.windterm.WindTermRust.desktop
+      - install -Dm644 io.github.windterm.WindTermRust.metainfo.xml /app/share/metainfo/io.github.windterm.WindTermRust.metainfo.xml
+      - install -Dm644 io.github.windterm.WindTermRust.svg /app/share/icons/hicolor/scalable/apps/io.github.windterm.WindTermRust.svg
+    sources:
+      # The release job builds this binary with Cargo before invoking flatpak-builder.
+      # Keeping the binary as a local source makes the manifest deterministic and
+      # avoids downloading dependencies from inside the Flatpak sandbox.
+      - type: file
+        path: build/windterm
+      - type: file
+        path: io.github.windterm.WindTermRust.desktop
+      - type: file
+        path: io.github.windterm.WindTermRust.metainfo.xml
+      - type: file
+        path: icons/hicolor/scalable/apps/io.github.windterm.WindTermRust.svg

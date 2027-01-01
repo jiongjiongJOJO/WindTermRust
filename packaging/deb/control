@@ -1,0 +1,11 @@
+Package: windterm
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: @ARCH@
+Maintainer: WindTermRust maintainers <maintainers@windterm.example>
+Depends: libc6, libgl1, libwayland-client0, libx11-6
+Description: cross-platform terminal workbench
+ WindTermRust is a terminal client and session workbench implemented in Rust.
+ It supports local shells and SSH, SFTP, Telnet, TCP, and serial sessions.
+ The package contains the native desktop binary and its desktop entry.

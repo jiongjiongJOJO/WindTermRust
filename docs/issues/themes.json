@@ -1,0 +1,4077 @@
+[
+  {
+    "theme": "会话分组、排序与检索",
+    "items": [
+      {
+        "issue": 177,
+        "title": "嵌套会话分组",
+        "evidence": "SessionTree 只有状态层 API，桌面工作台没有创建、持久化和编辑嵌套分组的交互，功能仍缺失。（依据：`crates/workbench/src/tree.rs` 的文件夹树、移动和嵌套父子关系）"
+      },
+      {
+        "issue": 287,
+        "title": "会话支持拖拽排序",
+        "evidence": "SessionTree 提供 `move_item`，但桌面事件没有拖拽排序手势，交互层仍缺失。（依据：`crates/workbench/src/tree.rs` 的文件夹树、移动和嵌套父子关系）"
+      },
+      {
+        "issue": 388,
+        "title": "添加会话分组",
+        "evidence": "SessionTree 提供内部文件夹模型，但桌面工作台没有创建/保存自定义会话分组的操作入口，仍存在 UI 缺失。（依据：`crates/workbench/src/tree.rs` 的文件夹树、移动和嵌套父子关系）"
+      },
+      {
+        "issue": 392,
+        "title": "添加会话分组",
+        "evidence": "同 #388，只有内部树模型，缺少桌面分组创建、保存和编辑入口。（依据：`crates/workbench/src/tree.rs` 的文件夹树、移动和嵌套父子关系）"
+      },
+      {
+        "issue": 634,
+        "title": "复制会话时自动打开原文件夹",
+        "evidence": "`SessionManager::duplicate` 只复制协议和尺寸。它既不保留 `SessionTree` 的父目录关系，也不会自动打开原文件夹。（依据：`crates/workbench/src/tree.rs` 的文件夹树、移动和嵌套父子关系） [批次 1](batch-1.md#L292)、[批次 3](batch-3.md#L23)"
+      },
+      {
+        "issue": 688,
+        "title": "按 IP 搜索会话",
+        "evidence": "候选标签只取会话名，过滤时不读连接地址。地址未写进名称就搜不到。 [menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)、[menu.rs:150](../../apps/windterm/src/desktop/menu.rs#L150)"
+      },
+      {
+        "issue": 690,
+        "title": "会话能否按多级目录组织",
+        "evidence": "`SessionTree` 支持多级文件夹。桌面建树时把会话全部放在根节点，配置也没有父目录字段，无法保存分组层次。 [tree.rs:155](../../crates/workbench/src/tree.rs#L155)、[config/lib.rs:94](../../crates/config/src/lib.rs#L94) [批次 2](batch-2.md#L30)、[批次 3](batch-3.md#L55)"
+      },
+      {
+        "issue": 790,
+        "title": "会话子分组及 Xshell 导入",
+        "evidence": "`SessionTree` 支持嵌套，但桌面把会话挂在根目录下，缺少创建、移动和保存子分组的完整流程。加载器也不接受 Xshell 格式。 [tree.rs:155](../../crates/workbench/src/tree.rs#L155)、[config/lib.rs:269](../../crates/config/src/lib.rs#L269) [批次 2](batch-2.md#L93)、[批次 3](batch-3.md#L118)"
+      },
+      {
+        "issue": 871,
+        "title": "同时按会话名称和描述筛选",
+        "evidence": "会话没有描述字段，菜单只加入名称，因而无法按备注筛选。 [config/lib.rs:94](../../crates/config/src/lib.rs#L94)、[menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)"
+      },
+      {
+        "issue": 964,
+        "title": "保存会话时无法使用多层文件夹",
+        "evidence": "树库允许嵌套，但从会话管理器生成侧栏时统一挂到根，配置读写未保留层级。 [tree.rs:167](../../crates/workbench/src/tree.rs#L167)、[tree.rs:155](../../crates/workbench/src/tree.rs#L155)"
+      },
+      {
+        "issue": 970,
+        "title": "八千多个会话时设置和选择过慢",
+        "evidence": "面板逐项筛选会话，配置超过 256 个会话就会被拒绝加载。已确认容量限制，无法按原帖的八千多个会话复现 30 秒耗时。 [config/lib.rs:319](../../crates/config/src/lib.rs#L319) [批次 2](batch-2.md#L237)、[批次 4](batch-4.md#L51)"
+      },
+      {
+        "issue": 1013,
+        "title": "会话标签之外按 IP 地址检索",
+        "evidence": "菜单候选只包含配置名，匹配时仅对候选文字做小写子串搜索，未把目标地址加入索引。 [menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)、[menu.rs:150](../../apps/windterm/src/desktop/menu.rs#L150)"
+      },
+      {
+        "issue": 1022,
+        "title": "自定义会话排序",
+        "evidence": "会话菜单沿用配置顺序，侧栏由管理器遍历生成，未提供排序字段、拖放排序或排序命令。 [menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)、[tree.rs:155](../../crates/workbench/src/tree.rs#L155)"
+      },
+      {
+        "issue": 2053,
+        "title": "按 IP 搜索会话",
+        "evidence": "筛选对象是会话名称，不读取连接主机，只有名称中含 IP 时才能命中。 [命令菜单 L94](../../apps/windterm/src/desktop/menu.rs#L94) · [命令菜单 L150](../../apps/windterm/src/desktop/menu.rs#L150)"
+      },
+      {
+        "issue": 2123,
+        "title": "可设置双击打开会话并改进常用操作",
+        "evidence": "会话树在首次左键按下时直接激活，配置无单击或双击阈值及行为切换项。 [工作台 L505](../../apps/windterm/src/desktop.rs#L505) · [工作台 L516](../../apps/windterm/src/desktop.rs#L516) · [工作台设置 L43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2399,
+        "title": "无法在界面重命名现有会话分组",
+        "evidence": "树模型的 `rename` 只改名称，不会新增父组。但工作台没有分组改名入口，用户仍无法在界面完成操作。 [tree:232](../../crates/workbench/src/tree.rs#L232) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2503,
+        "title": "在 SSH 地址栏增加搜索和补全",
+        "evidence": "现有会话菜单按名称过滤，快速连接解析器只解析完整输入，没有按地址给候选的控件。 [menu:94](../../apps/windterm/src/desktop/menu.rs#L94) [menu:151](../../apps/windterm/src/desktop/menu.rs#L151) [quick_connect:49](../../crates/workbench/src/quick_connect.rs#L49)"
+      },
+      {
+        "issue": 2600,
+        "title": "搜索会话时同时匹配描述",
+        "evidence": "会话配置没有描述字段，列表以名称生成候选并按显示文字过滤。 [config:94](../../crates/config/src/lib.rs#L94) [menu:94](../../apps/windterm/src/desktop/menu.rs#L94) [menu:151](../../apps/windterm/src/desktop/menu.rs#L151)"
+      },
+      {
+        "issue": 2806,
+        "title": "会话搜索结果尾部显示不全",
+        "evidence": "只展示会话名称，超过可用列宽直接截断，没有水平滚动或完整地址预览。此处不涉及匹配加粗。 [menu.rs#L94](../../apps/windterm/src/desktop/menu.rs#L94-L100)、[menu.rs#L155](../../apps/windterm/src/desktop/menu.rs#L155-L167)"
+      },
+      {
+        "issue": 3141,
+        "title": "会话树希望改为双击打开",
+        "evidence": "[desktop.rs#L505](../../apps/windterm/src/desktop.rs#L505) 在鼠标左键按下时直接激活会话，不计点击次数，也没有切换单双击的设置。"
+      },
+      {
+        "issue": 3557,
+        "title": "希望控制会话管理器的地址排序与手动排序",
+        "evidence": "[tree.rs#L155](../../crates/workbench/src/tree.rs#L155) 按配置顺序建立会话树，[tree.rs#L242](../../crates/workbench/src/tree.rs#L242) 模型虽支持移动，界面没有手动拖排或按地址数值排序的选项。"
+      }
+    ]
+  },
+  {
+    "theme": "会话创建、编辑与批量设置",
+    "items": [
+      {
+        "issue": 336,
+        "title": "会话备注字段",
+        "evidence": "SessionProfile 没有备注字段，树节点只有名称。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 423,
+        "title": "会话备注字段",
+        "evidence": "SessionProfile 没有备注字段。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 546,
+        "title": "修改默认会话设置",
+        "evidence": "没有默认 SessionProfile 模板及批量应用到已有会话的配置层。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 710,
+        "title": "Mac 端无法通过菜单编辑已有会话",
+        "evidence": "工作台可以创建会话，列表支持筛选和激活。菜单没有编辑和保存已有会话属性的操作。 [menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)、[menu.rs:217](../../apps/windterm/src/desktop/menu.rs#L217) [批次 2](batch-2.md#L47)、[批次 3](batch-3.md#L72)"
+      },
+      {
+        "issue": 934,
+        "title": "从地址栏直接按主机和端口新建连接",
+        "evidence": "库可解析带端口的快速连接请求，工作台会话菜单只列已有配置，没有地址栏提交入口。 [quick_connect.rs:49](../../crates/workbench/src/quick_connect.rs#L49)、[menu.rs:94](../../apps/windterm/src/desktop/menu.rs#L94)"
+      },
+      {
+        "issue": 1120,
+        "title": "鼠标操作增加 Duplicate SSH Channel",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2163,
+        "title": "地址栏误选旧会话并希望增强黑白对比",
+        "evidence": "现有名称列表会激活已开标签，缺按地址另开会话的输入栏。纯黑背景和纯白前景可以配置。 [交互 L54](../../apps/windterm/src/desktop/interaction.rs#L54) · [命令菜单 L94](../../apps/windterm/src/desktop/menu.rs#L94) · [主题 L119](../../crates/config/src/theme.rs#L119)"
+      },
+      {
+        "issue": 2501,
+        "title": "便携使用时无法在界面保存 SSH 会话",
+        "evidence": "已有配置可重复加载，库也可写新文件。但工作台只保存布局，没有创建会话后写回配置的动作。 [config:286](../../crates/config/src/lib.rs#L286) [desktop:214](../../apps/windterm/src/desktop.rs#L214) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2570,
+        "title": "在右键菜单复制会话地址",
+        "evidence": "现有复制只取终端选区，标签和会话树点击用于激活，没有复制地址的右键动作。 [interaction:215](../../apps/windterm/src/desktop/interaction.rs#L215) [desktop:490](../../apps/windterm/src/desktop.rs#L490) [desktop:514](../../apps/windterm/src/desktop.rs#L514)"
+      },
+      {
+        "issue": 2776,
+        "title": "SSH 未显示服务器公告",
+        "evidence": "启动系统 ssh 时固定传入静默选项 -q，没有会话开关可恢复常规公告显示。 [pty.rs#L53](../../crates/protocol/src/pty.rs#L53-L60)、[ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)"
+      },
+      {
+        "issue": 2803,
+        "title": "增加只使用 IPv6 的连接模式",
+        "evidence": "可指定 IPv6 地址，但 SSH 配置没有强制域名只选 IPv6 的选项。 [endpoint.rs#L149](../../crates/protocol/src/endpoint.rs#L149-L164)、[ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)"
+      },
+      {
+        "issue": 2877,
+        "title": "SSH 选项支持不完整",
+        "evidence": "有复用、转发、跳板等结构化配置，普通 SSH 会话不接受任意附加参数。 [ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)、[config/lib.rs#L133](../../crates/config/src/lib.rs#L133-L138)"
+      },
+      {
+        "issue": 3560,
+        "title": "请求增加会话连接方式",
+        "evidence": "[config/lib.rs#L104](../../crates/config/src/lib.rs#L104) 只有现有连接字段，[pty.rs#L49](../../crates/protocol/src/pty.rs#L49) 交给系统程序，工作台没有所请求的分步交互入口。"
+      },
+      {
+        "issue": 3576,
+        "title": "按分组批量设置会话并允许继承",
+        "evidence": "[tree.rs#L167](../../crates/workbench/src/tree.rs#L167) 支持目录组织，[config/lib.rs#L94](../../crates/config/src/lib.rs#L94) 的会话配置没有父组和继承标记，也没有批量更新操作。"
+      },
+      {
+        "issue": 3594,
+        "title": "希望增加服务器级会话选项",
+        "evidence": "[config/lib.rs#L94](../../crates/config/src/lib.rs#L94) 以单条会话为配置单位，未提供题述的服务器级保存或复用开关。"
+      },
+      {
+        "issue": 3669,
+        "title": "在 SSH 与串口间复用常用交互设置",
+        "evidence": "[config/lib.rs#L104](../../crates/config/src/lib.rs#L104) 按连接保存参数，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有跨协议选择和切换该类预设的管理界面。"
+      }
+    ]
+  },
+  {
+    "theme": "会话导入导出与跨工具迁移",
+    "items": [
+      {
+        "issue": 331,
+        "title": "导入导出、布局与协议建议",
+        "evidence": "会话导入导出、RDP/VNC 和终端/文件夹联动均未完整实现，综合建议仍有缺口。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 411,
+        "title": "图标闪烁设置与会话导入导出",
+        "evidence": "插入符样式和会话导入导出都没有持久化字段/转换器。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 533,
+        "title": "从 SuperPutty 导入会话",
+        "evidence": "没有 SuperPutty XML 或其他客户端会话导入器。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 601,
+        "title": "会话导入导出",
+        "evidence": "没有会话导入/导出格式或转换器。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 630,
+        "title": "从 XShell 导入会话",
+        "evidence": "配置只支持自身 TOML，`crates/config/src/lib.rs` 没有 XShell 格式解析器或导入命令。"
+      },
+      {
+        "issue": 657,
+        "title": "导入旧版本会话",
+        "evidence": "`crates/config/src/lib.rs` 只读取当前 TOML schema，没有旧版本会话迁移器。"
+      },
+      {
+        "issue": 731,
+        "title": "导入 SecureCRT 导出的 XML 会话",
+        "evidence": "加载仅接受 UTF-8 TOML 并反序列化为本项目结构，没有 XML 转换器。 [config/lib.rs:252](../../crates/config/src/lib.rs#L252)、[config/lib.rs:269](../../crates/config/src/lib.rs#L269)"
+      },
+      {
+        "issue": 779,
+        "title": "导入 MobaXterm 会话文件",
+        "evidence": "配置反序列化只识别项目自身 TOML，未提供 MobaXterm 格式解析或批量转换。 [config/lib.rs:269](../../crates/config/src/lib.rs#L269)"
+      },
+      {
+        "issue": 909,
+        "title": "将 Mac 主机与分组一起迁到 Windows",
+        "evidence": "可复制项目 TOML，但不读取原版会话文件，也没有持久化组层级和按平台合并 Shell 的逻辑。 [config/lib.rs:269](../../crates/config/src/lib.rs#L269)、[tree.rs:155](../../crates/workbench/src/tree.rs#L155)"
+      },
+      {
+        "issue": 1019,
+        "title": "会话导入导出备份",
+        "evidence": "有 TOML 导入/导出 API，但没有面向用户的会话批量导入导出界面，见 `crates/config/src/lib.rs`。"
+      },
+      {
+        "issue": 1149,
+        "title": "升级导入和日志目录两个问题",
+        "evidence": "布局恢复支持 TOML，但没有旧版 WindTerm 会话格式迁移，日志目录配置只在 Rust 配置模型中生效，见 `crates/workbench/src/layout/persistence.rs`、`crates/session/src/logging.rs`。"
+      },
+      {
+        "issue": 1228,
+        "title": "批量导入会话脚本",
+        "evidence": "配置只支持 TOML，未提供 CSV 批量导入脚本或 API，见 `crates/config/src/lib.rs`。"
+      },
+      {
+        "issue": 2055,
+        "title": "从表格自定义批量导入服务器",
+        "evidence": "可读取 TOML 的会话数组，但无表格解析、列映射或导入向导。 [配置 L269](../../crates/config/src/lib.rs#L269) · [配置 L210](../../crates/config/src/lib.rs#L210)"
+      },
+      {
+        "issue": 2222,
+        "title": "从 SSH 配置导入会话并在重启后同步",
+        "evidence": "会话来自本项目 TOML，启动时未将外部 SSH 配置解析为会话列表，也不会自动更新列表。 [配置 L269](../../crates/config/src/lib.rs#L269) · [配置 L392](../../crates/config/src/lib.rs#L392)"
+      },
+      {
+        "issue": 2328,
+        "title": "改善 X11 兼容性和旧会话迁移",
+        "evidence": "可请求 X11 转发，但加载器只接受本项目 TOML，缺少旧会话格式转换。未验证具体 X 应用。 [ssh:58](../../crates/protocol/src/ssh.rs#L58) [config:269](../../crates/config/src/lib.rs#L269)"
+      },
+      {
+        "issue": 2329,
+        "title": "导入旧会话后新建会话不可用",
+        "evidence": "旧版导入本身缺失。配置加载要求本项目字段结构，工作台会话菜单也只列出现有配置。 [config:94](../../crates/config/src/lib.rs#L94) [config:269](../../crates/config/src/lib.rs#L269) [menu:94](../../apps/windterm/src/desktop/menu.rs#L94)"
+      },
+      {
+        "issue": 2456,
+        "title": "导入 OpenSSH 会话失败",
+        "evidence": "配置加载走 TOML 反序列化，没有读取 OpenSSH 主机清单并转为会话的导入器。 [config:269](../../crates/config/src/lib.rs#L269) [config:391](../../crates/config/src/lib.rs#L391)"
+      },
+      {
+        "issue": 2508,
+        "title": "增量导入并合并 OpenSSH 会话",
+        "evidence": "配置读取整份 TOML 后重建会话管理器，没有按来源比较、合并更新或保留差异的导入逻辑。 [config:269](../../crates/config/src/lib.rs#L269) [config:392](../../crates/config/src/lib.rs#L392)"
+      },
+      {
+        "issue": 2530,
+        "title": "导入 SSH 配置时展开 Include",
+        "evidence": "应用没有将 OpenSSH 配置解析成会话的入口，因而也无法在导入时递归读取包含文件。 [config:252](../../crates/config/src/lib.rs#L252) [config:392](../../crates/config/src/lib.rs#L392)"
+      },
+      {
+        "issue": 2602,
+        "title": "从界面导出配置和会话",
+        "evidence": "库能把含会话的配置写到新 TOML 文件，但命令行和工作台都没有面向用户的导出操作。 [config:277](../../crates/config/src/lib.rs#L277) [main:48](../../apps/windterm/src/main.rs#L48) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2653,
+        "title": "批量导入 MobaXterm 会话",
+        "evidence": "配置入口读取本项目的 TOML，没有其他客户端会话格式的批量转换器。 [config/lib.rs#L252](../../crates/config/src/lib.rs#L252-L277)"
+      },
+      {
+        "issue": 2985,
+        "title": "从 OpenSSH 配置批量导入主机",
+        "evidence": "配置加载器读取 TOML，快速连接解析单个目标，两者都不会批量生成主机会话。 [config/lib.rs#L252](../../crates/config/src/lib.rs#L252-L277)、[quick_connect.rs#L49](../../crates/workbench/src/quick_connect.rs#L49-L82)"
+      },
+      {
+        "issue": 2996,
+        "title": "按单个 SSH 会话导入或导出文件",
+        "evidence": "配置按整份文件解析和保存，没有导出单个条目或合并新增会话的入口。 [config/lib.rs#L269](../../crates/config/src/lib.rs#L269-L292)"
+      },
+      {
+        "issue": 3112,
+        "title": "会话跨版本和跨工具导入导出",
+        "evidence": "[config/lib.rs#L252](../../crates/config/src/lib.rs#L252) 可读写本项目 TOML，但未实现原版或第三方列表导入和转换向导。"
+      },
+      {
+        "issue": 3599,
+        "title": "希望直接导入导出会话列表",
+        "evidence": "[config/lib.rs#L277](../../crates/config/src/lib.rs#L277) 支持完整 TOML 序列化，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 无列表级导入、导出及合并入口。"
+      },
+      {
+        "issue": 3656,
+        "title": "会话配置的专项导入需求",
+        "evidence": "[config/lib.rs#L252](../../crates/config/src/lib.rs#L252) 只接受本项目完整配置，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有题述的单项导入入口。"
+      }
+    ]
+  },
+  {
+    "theme": "配置保存、备份与跨设备同步",
+    "items": [
+      {
+        "issue": 89,
+        "title": "持久化自定义配置",
+        "evidence": "配置采用单一 TOML 文件并由 `Config::load/save_new` 管理，没有升级时合并自定义项的独立层。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 529,
+        "title": "升级后配置丢失",
+        "evidence": "Config 由调用者显式 load/save_new，升级不会自动迁移/保留用户配置。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 541,
+        "title": "同步多台电脑配置",
+        "evidence": "没有跨设备同步协议。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 570,
+        "title": "多 Profile 管理",
+        "evidence": "CLI 只接受一份配置文件，没有 profile 目录/窗口选择器。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 609,
+        "title": "默认配置未显示但实际生效",
+        "evidence": "默认配置会参与校验和生效，但没有单独的“继承值”界面字段，存在可见性缺失。（依据：`crates/session/src/logging.rs`、`crates/session/tests/logging.rs` 与 README 日志说明）"
+      },
+      {
+        "issue": 889,
+        "title": "单独导出会话并跨设备同步",
+        "evidence": "`Config::to_toml` 和 `save_new` 可保存整份配置，没有按所选会话单独导出、跨设备合并或同步的机制。 [config/lib.rs:210](../../crates/config/src/lib.rs#L210)、[config/lib.rs:277](../../crates/config/src/lib.rs#L277) [批次 2](batch-2.md#L167)、[批次 3](batch-3.md#L187)"
+      },
+      {
+        "issue": 978,
+        "title": "通过 GitHub Gist 同步会话",
+        "evidence": "可序列化并新建本地文件，没有 Gist 客户端或远端同步、合并流程。 [config/lib.rs:277](../../crates/config/src/lib.rs#L277)、[config/lib.rs:286](../../crates/config/src/lib.rs#L286)"
+      },
+      {
+        "issue": 1134,
+        "title": "Windows 配置无法在 Linux 使用",
+        "evidence": "TOML 本身可移植，但程序路径、设备路径和布局路径没有跨平台转换层，见 `crates/config/src/lib.rs`。"
+      },
+      {
+        "issue": 1971,
+        "title": "管理连接书签并同步到自建服务",
+        "evidence": "有本地会话列表和筛选，没有远端书签服务地址、同步或冲突处理。 [配置 L210](../../crates/config/src/lib.rs#L210) · [命令菜单 L94](../../apps/windterm/src/desktop/menu.rs#L94)"
+      },
+      {
+        "issue": 2192,
+        "title": "通过 WebDAV 跨系统同步配置",
+        "evidence": "当前支持本地文件加载和另存，未实现 WebDAV 远端同步。 [配置 L252](../../crates/config/src/lib.rs#L252) · [配置 L286](../../crates/config/src/lib.rs#L286)"
+      },
+      {
+        "issue": 2361,
+        "title": "用环境变量指定配置目录",
+        "evidence": "程序读取 `--config` 指定的路径，并相对该文件解析布局路径，未在应用内展开环境变量。 [main:102](../../apps/windterm/src/main.rs#L102) [config:252](../../crates/config/src/lib.rs#L252) [config:343](../../crates/config/src/lib.rs#L343)"
+      },
+      {
+        "issue": 2374,
+        "title": "收藏指令并跨电脑同步会话",
+        "evidence": "可配置补全片段并保存 TOML，缺少收藏管理及跨机自动同步。 [配置/workbench:55](../../crates/config/src/workbench.rs#L55) [config:286](../../crates/config/src/lib.rs#L286)"
+      },
+      {
+        "issue": 3059,
+        "title": "希望跨会话同步设置变更",
+        "evidence": "[config/lib.rs#L94](../../crates/config/src/lib.rs#L94) 以单条会话为配置单位，没有在多条会话间联动更新该设置的机制。[interaction.rs#L120](../../apps/windterm/src/desktop/interaction.rs#L120) 只能同步实时输入。"
+      },
+      {
+        "issue": 3166,
+        "title": "跨 Windows、macOS 和 Linux 自动同步设置",
+        "evidence": "[config/lib.rs#L252](../../crates/config/src/lib.rs#L252) 从本地文件读取，[config/lib.rs#L286](../../crates/config/src/lib.rs#L286) 只写新文件，无跨设备同步后端或变更监听。"
+      }
+    ]
+  },
+  {
+    "theme": "连接建立、空闲保活与断线重连",
+    "items": [
+      {
+        "issue": 742,
+        "title": "为所有 SSH 会话统一设置保活",
+        "evidence": "SSH 配置没有全局 ServerAlive 间隔。SFTP 子进程的固定保活参数不作用于交互终端。 [ssh.rs:9](../../crates/protocol/src/ssh.rs#L9)、[sftp.rs:65](../../crates/workbench/src/sftp.rs#L65) [批次 2](batch-2.md#L66)、[批次 3](batch-3.md#L91)"
+      },
+      {
+        "issue": 765,
+        "title": "慢连接期间按回车界面无响应",
+        "evidence": "在选择器按回车后，工作台在事件线程逐个打开会话，`Connection::open` 同步等待网络连接。此过程可能阻塞界面，未证实会永久挂起。 [picker.rs:63](../../apps/windterm/src/desktop/picker.rs#L63)、[protocol/lib.rs:110](../../crates/protocol/src/lib.rs#L110) [批次 2](batch-2.md#L79)、[批次 3](batch-3.md#L104)"
+      },
+      {
+        "issue": 983,
+        "title": "连接一段时间后断开",
+        "evidence": "会话支持手动 `Reconnect`，没有 SSH 保活策略或断线自动重连配置，见 `apps/windterm/src/desktop.rs`。"
+      },
+      {
+        "issue": 1150,
+        "title": "连接一段时间后断开",
+        "evidence": "会话断开后仅进入停止状态，提供手动 Reconnect，没有自动保持连接策略，见 `crates/session/src/lib.rs`。"
+      },
+      {
+        "issue": 1215,
+        "title": "SSH 无法保持连接",
+        "evidence": "SSH 通过系统客户端启动，但配置没有 ServerAlive/自动重连选项，见 `crates/protocol/src/ssh.rs`。"
+      },
+      {
+        "issue": 1900,
+        "title": "断线或重启后自动重连",
+        "evidence": "轮询遇关闭或通道错误即结束本次读取，重连需显式触发，没有定时重试。 [工作台 L330](../../apps/windterm/src/desktop.rs#L330) · [工作台 L650](../../apps/windterm/src/desktop.rs#L650)"
+      },
+      {
+        "issue": 1937,
+        "title": "连接耗时会阻塞界面",
+        "evidence": "打开标签会同步调用连接。TCP 和 Telnet 在调用线程解析地址、等待建连，仍可阻塞事件处理。 [交互 L27](../../apps/windterm/src/desktop/interaction.rs#L27) · [通道 L88](../../crates/protocol/src/lib.rs#L88) · [通道 L110](../../crates/protocol/src/lib.rs#L110)"
+      },
+      {
+        "issue": 1941,
+        "title": "长会话空闲超时，要求保持连接",
+        "evidence": "交互 SSH 没有可配置保活周期。文件面板子进程的保活参数只作用于自身。 [转发 L9](../../crates/protocol/src/ssh.rs#L9) · [文件客户端 L65](../../crates/workbench/src/sftp.rs#L65)"
+      },
+      {
+        "issue": 2015,
+        "title": "SSH 空闲后断开，缺少会话保活",
+        "evidence": "无数据时只返回等待状态，交互通道未提供保活设置。缺口可以确认，原连接由哪一端断开尚不明确。 [转发 L9](../../crates/protocol/src/ssh.rs#L9) · [会话 L296](../../crates/session/src/lib.rs#L296)"
+      },
+      {
+        "issue": 2051,
+        "title": "空闲时发送自定义字符串保持 SSH 会话",
+        "evidence": "选项没有空闲阈值或发送文本，轮询只读输出和重试待发输入。 [转发 L9](../../crates/protocol/src/ssh.rs#L9) · [工作台 L318](../../apps/windterm/src/desktop.rs#L318)"
+      },
+      {
+        "issue": 2076,
+        "title": "慢响应交换机可能在十秒时被提前断开",
+        "evidence": "SSH 显式传入十秒连接超时，未暴露可调整时长。确认限制存在，未认定它就是该设备断线原因。 [子进程 L58](../../crates/protocol/src/pty.rs#L58) · [配置 L104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2086,
+        "title": "网络空闲时自动发一段文字",
+        "evidence": "当前发送来自输入或待发队列，没有按网络静默时长触发的发送器。 [工作台 L318](../../apps/windterm/src/desktop.rs#L318) · [工作台 L359](../../apps/windterm/src/desktop.rs#L359)"
+      },
+      {
+        "issue": 2137,
+        "title": "通过定时发送字符串保持 H3C 连接",
+        "evidence": "无空闲字符串或间隔设置，后台轮询也不会主动构造这类输入。 [转发 L9](../../crates/protocol/src/ssh.rs#L9) · [工作台 L318](../../apps/windterm/src/desktop.rs#L318)"
+      },
+      {
+        "issue": 2218,
+        "title": "空闲指定秒数后发送自定义文字",
+        "evidence": "缺可设置的空闲计时和发送内容，文件子进程的保活策略也不能替代终端文本输入。 [转发 L9](../../crates/protocol/src/ssh.rs#L9) · [工作台 L318](../../apps/windterm/src/desktop.rs#L318)"
+      },
+      {
+        "issue": 2304,
+        "title": "网络阻塞时工作台可能失去响应",
+        "evidence": "终端工作台有待发送数据就暂停读取输入。若 PTY 写队列一直满，重试会持续占用该分支，缺少超时退出。 [desktop:92](../../apps/windterm/src/desktop.rs#L92) [desktop:362](../../apps/windterm/src/desktop.rs#L362) [pty:124](../../crates/protocol/src/pty.rs#L124)"
+      },
+      {
+        "issue": 2313,
+        "title": "跳板会话空闲保活无效",
+        "evidence": "交互 SSH 选项没有周期保活设置。文件批处理客户端虽设有保活参数，不能覆盖终端会话。 [ssh:9](../../crates/protocol/src/ssh.rs#L9) [sftp:65](../../crates/workbench/src/sftp.rs#L65)"
+      },
+      {
+        "issue": 2390,
+        "title": "空闲掉线、串口兼容与上传中断恢复",
+        "evidence": "交互连接没有定时保活选项，文件上传失败后也没有跨任务续传入口。虚拟串口测试无法覆盖所述实物设备。 [ssh:9](../../crates/protocol/src/ssh.rs#L9) [transfer:330](../../crates/workbench/src/transfer.rs#L330) [channels:168](../../crates/protocol/tests/channels.rs#L168)"
+      },
+      {
+        "issue": 2470,
+        "title": "新建连接时界面长时间无响应",
+        "evidence": "TCP 和 Telnet 在界面线程上同步解析、建连。实测本地代理延迟 1.2 秒关闭，确认启动后约 1.2 秒才出现工作台首帧。 [picker:82](../../apps/windterm/src/desktop/picker.rs#L82) [protocol:88](../../crates/protocol/src/lib.rs#L88) [proxy:31](../../crates/protocol/src/proxy.rs#L31)"
+      },
+      {
+        "issue": 2471,
+        "title": "连接会话时偶发卡顿约半分钟",
+        "evidence": "工作台逐个启动选中目标。单次 TCP 尝试有 10 秒总预算，多个目标和代理握手的等待可累积。未确认原帖具体时长。 [picker:82](../../apps/windterm/src/desktop/picker.rs#L82) [protocol:88](../../crates/protocol/src/lib.rs#L88) [proxy:31](../../crates/protocol/src/proxy.rs#L31)"
+      },
+      {
+        "issue": 2594,
+        "title": "全局配置周期性会话保活",
+        "evidence": "交互 SSH 选项和工作台配置都没有统一的保活间隔。文件客户端的专用设置不影响交互会话。 [ssh:9](../../crates/protocol/src/ssh.rs#L9) [配置/workbench:43](../../crates/config/src/workbench.rs#L43) [sftp:65](../../crates/workbench/src/sftp.rs#L65)"
+      },
+      {
+        "issue": 2622,
+        "title": "断线后自动重试连接三次",
+        "evidence": "断开事件只更新显示并退出本轮读取，重连需显式触发。没有定时重试或次数配置。 [desktop:330](../../apps/windterm/src/desktop.rs#L330) [desktop:650](../../apps/windterm/src/desktop.rs#L650)"
+      },
+      {
+        "issue": 2825,
+        "title": "改进保活、遮屏开关、快捷键设置和会话组织",
+        "evidence": "已有会话筛选，但缺少保活配置、独立遮屏开关与快捷键编辑页。 [workbench.rs#L43](../../crates/config/src/workbench.rs#L43-L55)、[ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)"
+      },
+      {
+        "issue": 3654,
+        "title": "空闲连接易断且无法有效调整保活",
+        "evidence": "[ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9) 交互会话缺少保活间隔和重试配置。[sftp.rs#L66](../../crates/workbench/src/sftp.rs#L66) 的保活只用于文件客户端，未复现两分钟断开。"
+      },
+      {
+        "issue": 3717,
+        "title": "改变窗口或分屏尺寸时连接可能中断",
+        "evidence": "[desktop.rs#L306](../../apps/windterm/src/desktop.rs#L306) 按行列对比尺寸。单独改宽、改高的 PTY 补测均保持连接，但 [session/lib.rs#L390](../../crates/session/src/lib.rs#L390) 在底层调整尺寸报错时直接停止会话，仍有条件性断开路径。"
+      }
+    ]
+  },
+  {
+    "theme": "代理、跳板与端口转发",
+    "items": [
+      {
+        "issue": 189,
+        "title": "独立隧道与端口转发面板",
+        "evidence": "端口转发只能挂在 SSH 会话配置，工作台没有独立、脱离会话生命周期的隧道对象。（依据：`crates/protocol/src/ssh.rs`、`crates/protocol/src/proxy.rs` 和 `crates/protocol/src/pty.rs`）"
+      },
+      {
+        "issue": 194,
+        "title": "独立端口转发配置",
+        "evidence": "同 #189，缺少独立隧道入口和持久生命周期。（依据：`crates/protocol/src/ssh.rs`、`crates/protocol/src/proxy.rs` 和 `crates/protocol/src/pty.rs`）"
+      },
+      {
+        "issue": 224,
+        "title": "SSH Telnet 代理",
+        "evidence": "Proxy 支持 HTTP/SOCKS5 作用于 TCP/Telnet，SSH 另有 ProxyCommand/ProxyJump；没有“SSH 经 Telnet 网关”的独立协议。（依据：`crates/protocol/src/ssh.rs`、`crates/protocol/src/proxy.rs` 和 `crates/protocol/src/pty.rs`）"
+      },
+      {
+        "issue": 444,
+        "title": "隧道无需保持会话",
+        "evidence": "转发参数绑定在每个 SSH 连接，关闭会话即释放，没有常驻隧道管理器。（依据：`crates/protocol/src/ssh.rs`、`crates/protocol/src/proxy.rs` 和 `crates/protocol/src/pty.rs`）"
+      },
+      {
+        "issue": 741,
+        "title": "端口转发可选其他本地回环地址",
+        "evidence": "`PortForward` 只有监听端口和目标，生成参数时固定绑定 `127.0.0.1`，无法另选回环地址。 [ssh.rs:21](../../crates/protocol/src/ssh.rs#L21)、[ssh.rs:78](../../crates/protocol/src/ssh.rs#L78) [批次 2](batch-2.md#L65)、[批次 3](batch-3.md#L90)"
+      },
+      {
+        "issue": 794,
+        "title": "打开会话时自动开启隧道",
+        "evidence": "端口转发只作为 SSH 连接参数，没有独立隧道生命周期或按会话打开隧道的工作台选项。"
+      },
+      {
+        "issue": 829,
+        "title": "给各端口转发规则加区分标签",
+        "evidence": "规则只包含监听端口、目标主机及端口，缺少单独的名称或说明字段。 [ssh.rs:21](../../crates/protocol/src/ssh.rs#L21)"
+      },
+      {
+        "issue": 927,
+        "title": "SSH 跳板机 SOCKS5 协议错误",
+        "evidence": "SSH 仅把 Jump/ProxyCommand 交给 OpenSSH，SSH 端点没有 SOCKS5 路由字段，见 `crates/protocol/src/ssh.rs`。"
+      },
+      {
+        "issue": 1033,
+        "title": "远程转发无法取消仅本地监听",
+        "evidence": "本地和远程转发共用固定回环绑定，没有指定其他监听地址或关闭限制的配置。 [ssh.rs:78](../../crates/protocol/src/ssh.rs#L78)"
+      },
+      {
+        "issue": 1112,
+        "title": "隧道、补全、分组等功能建议",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1916,
+        "title": "配置跳板时不能选取已有会话",
+        "evidence": "有按主机列表生成 -J 的能力，但没有从现有会话选择跳板的界面。 [转发 L12](../../crates/protocol/src/ssh.rs#L12) · [转发 L61](../../crates/protocol/src/ssh.rs#L61)"
+      },
+      {
+        "issue": 2356,
+        "title": "由代理命令动态决定 SSH 目标端口",
+        "evidence": "目标端口取自配置或系统默认，代理占位符只传入参数，没有读取命令结果并回填端口的逻辑。 [ssh:33](../../crates/protocol/src/ssh.rs#L33) [ssh:71](../../crates/protocol/src/ssh.rs#L71) [pty:69](../../crates/protocol/src/pty.rs#L69)"
+      },
+      {
+        "issue": 2430,
+        "title": "macOS 中的自定义 SSH 代理命令不生效",
+        "evidence": "支持按参数传入 `ProxyCommand`，但只允许有限的字符与占位形式。原帖命令含超出白名单的字符，无法直接照搬。 [ssh:33](../../crates/protocol/src/ssh.rs#L33) [ssh:71](../../crates/protocol/src/ssh.rs#L71)"
+      },
+      {
+        "issue": 2923,
+        "title": "在状态栏增加代理开关",
+        "evidence": "状态栏只显示编辑、同步和提示信息，代理在构造端点时读取，不能在状态栏切换。 [render.rs#L299](../../apps/windterm/src/desktop/render.rs#L299-L324)、[config/lib.rs#L133](../../crates/config/src/lib.rs#L133-L138)"
+      },
+      {
+        "issue": 2968,
+        "title": "退出时统一关闭隧道并管理启动行为",
+        "evidence": "普通子进程释放时会尝试结束，但复用连接可继续保留，缺少统一的隧道退出策略开关。原版菜单崩溃未验证。 [pty.rs#L151](../../crates/protocol/src/pty.rs#L151-L156)、[ssh.rs#L50](../../crates/protocol/src/ssh.rs#L50-L56)"
+      },
+      {
+        "issue": 2977,
+        "title": "SSH 隧道长时间空闲后仍掉线",
+        "evidence": "文件客户端有单独的保活参数，普通隧道选项没有对应保活和掉线恢复设置。此处确认设置缺口，未复测掉线时长。 [ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)、[sftp.rs#L65](../../crates/workbench/src/sftp.rs#L65-L70)"
+      },
+      {
+        "issue": 3060,
+        "title": "隧道需要逐连接查看和断开",
+        "evidence": "[ssh.rs#L74](../../crates/protocol/src/ssh.rs#L74) 在启动时构造转发参数，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 未提供活动连接表或单条连接控制。"
+      },
+      {
+        "issue": 3577,
+        "title": "独立管理并复用代理预设",
+        "evidence": "[config/lib.rs#L104](../../crates/config/src/lib.rs#L104) 代理属于单条连接配置，未提供命名预设表或从管理器选择的入口。"
+      }
+    ]
+  },
+  {
+    "theme": "远程桌面与其他网络协议",
+    "items": [
+      {
+        "issue": 212,
+        "title": "支持 RDP 和 VNC",
+        "evidence": "协议枚举没有 RDP/VNC，属于明确未实现协议。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 525,
+        "title": "支持 VNC 与 RDP",
+        "evidence": "Protocol 枚举没有 VNC/RDP。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 715,
+        "title": "原生支持 Teleport",
+        "evidence": "可启动自定义进程，但 `Protocol` 枚举没有 Teleport 类型，协议层和界面也没有专用客户端或资源选择入口。 [endpoint.rs:9](../../crates/protocol/src/endpoint.rs#L9)、[pty.rs:36](../../crates/protocol/src/pty.rs#L36) [批次 2](batch-2.md#L51)、[批次 3](batch-3.md#L76)"
+      },
+      {
+        "issue": 769,
+        "title": "新建 FTP 连接",
+        "evidence": "协议枚举及目标构造都只列出 SFTP 等类型，没有 FTP 会话。 [endpoint.rs:9](../../crates/protocol/src/endpoint.rs#L9)、[config/lib.rs:166](../../crates/config/src/lib.rs#L166)"
+      },
+      {
+        "issue": 973,
+        "title": "连接 Huawei 交换机",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 980,
+        "title": "增加 FTP 会话类型",
+        "evidence": "枚举与快速连接协议表均无 FTP，已有 SFTP 使用不同的传输程序。 [endpoint.rs:9](../../crates/protocol/src/endpoint.rs#L9)、[quick_connect.rs:66](../../crates/workbench/src/quick_connect.rs#L66)"
+      },
+      {
+        "issue": 1904,
+        "title": "集成 Windows 远程桌面",
+        "evidence": "协议枚举不含 RDP，也没有桌面图像和输入通道。 [端点 L9](../../crates/protocol/src/endpoint.rs#L9)"
+      },
+      {
+        "issue": 1929,
+        "title": "希望支持 RDP 连接",
+        "evidence": "可启动外部程序，但没有内置 RDP 协议端点和远程桌面视图。 [端点 L9](../../crates/protocol/src/endpoint.rs#L9) · [子进程 L36](../../crates/protocol/src/pty.rs#L36)"
+      },
+      {
+        "issue": 2159,
+        "title": "集成远程桌面协议",
+        "evidence": "未实现 RDP 端点，现有通道只支持字符终端和相关文件服务。 [端点 L9](../../crates/protocol/src/endpoint.rs#L9)"
+      },
+      {
+        "issue": 2236,
+        "title": "同一工具管理 Windows 远程桌面",
+        "evidence": "未提供原生 RDP 连接和远程图形桌面。 [端点 L9](../../crates/protocol/src/endpoint.rs#L9)"
+      },
+      {
+        "issue": 2346,
+        "title": "加入 RDP 远程桌面连接",
+        "evidence": "协议枚举无 RDP，自定义进程仅接入字符终端，没有桌面画面与指针协议。 [endpoint:9](../../crates/protocol/src/endpoint.rs#L9) [pty:36](../../crates/protocol/src/pty.rs#L36)"
+      },
+      {
+        "issue": 2604,
+        "title": "集成远程桌面减少应用切换",
+        "evidence": "目前只提供终端和文件相关协议，没有远程桌面客户端或图形会话视图。 [endpoint:9](../../crates/protocol/src/endpoint.rs#L9) [native:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 2619,
+        "title": "希望 macOS 自带 X 服务器",
+        "evidence": "SSH 选项仅开启外部客户端的 X11 转发，没有启动或内嵌 X 服务器。 [ssh:58](../../crates/protocol/src/ssh.rs#L58) [pty:53](../../crates/protocol/src/pty.rs#L53)"
+      },
+      {
+        "issue": 2636,
+        "title": "支持旧版 SSH 协议 1.5",
+        "evidence": "连接交给系统 ssh，选项中没有 SSH 1.x 兼容模式或独立实现。 [pty.rs#L49](../../crates/protocol/src/pty.rs#L49-L79)、[ssh.rs#L9](../../crates/protocol/src/ssh.rs#L9-L16)"
+      },
+      {
+        "issue": 2689,
+        "title": "增加 RDP 远程桌面连接",
+        "evidence": "协议列表不含 RDP，现有自定义进程仅提供字符终端。 [endpoint.rs#L9](../../crates/protocol/src/endpoint.rs#L9-L18)"
+      },
+      {
+        "issue": 2881,
+        "title": "支持 RDP 连接",
+        "evidence": "端点协议未列入 RDP，当前工作台不处理远程桌面图形帧。 [endpoint.rs#L9](../../crates/protocol/src/endpoint.rs#L9-L18)"
+      },
+      {
+        "issue": 2982,
+        "title": "增加 RDP 和独立 SFTP 会话",
+        "evidence": "SFTP 已可作为独立协议启动，RDP 仍缺失。 [endpoint.rs#L9](../../crates/protocol/src/endpoint.rs#L9-L18)、[pty.rs#L49](../../crates/protocol/src/pty.rs#L49-L54)"
+      },
+      {
+        "issue": 3000,
+        "title": "增加 VNC 和独立 SFTP 会话",
+        "evidence": "有独立 SFTP 会话，但协议枚举和渲染层未提供 VNC 桌面。 [endpoint.rs#L9](../../crates/protocol/src/endpoint.rs#L9-L18)、[pty.rs#L49](../../crates/protocol/src/pty.rs#L49-L54)"
+      },
+      {
+        "issue": 3080,
+        "title": "内置 Docker、VNC 和 RDP 会话",
+        "evidence": "[endpoint.rs#L9](../../crates/protocol/src/endpoint.rs#L9) 协议枚举没有这三类。可启动外部命令，未集成容器管理或远程桌面。"
+      },
+      {
+        "issue": 3152,
+        "title": "需要 TCP 服务端监听模式",
+        "evidence": "[protocol/lib.rs#L114](../../crates/protocol/src/lib.rs#L114) 主动连接目标，生产通道未提供监听和接受入站连接的入口。"
+      }
+    ]
+  },
+  {
+    "theme": "本地 Shell、WSL 与工作目录",
+    "items": [
+      {
+        "issue": 561,
+        "title": "记住路径与标签标题",
+        "evidence": "布局可恢复标签和分屏，但不会记录 Shell cwd，标签标题仅保存布局文件中的当前标题。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 825,
+        "title": "连接后自动进入指定远端文件夹",
+        "evidence": "会话配置没有初始目录，启动过程只建立通道、设置日志和视图，不发送目录切换命令。 [config/lib.rs:104](../../crates/config/src/lib.rs#L104)、[interaction.rs:27](../../apps/windterm/src/desktop/interaction.rs#L27)"
+      },
+      {
+        "issue": 892,
+        "title": "按会话指定启动目录",
+        "evidence": "连接配置不含工作目录，创建 PTY 子进程时也没有按会话指定当前目录。 [config/lib.rs:104](../../crates/config/src/lib.rs#L104)、[pty.rs:92](../../crates/protocol/src/pty.rs#L92)"
+      },
+      {
+        "issue": 928,
+        "title": "一台电脑无法打开 WSL",
+        "evidence": "Shell 只接受显式程序和参数，没有 WSL 发行版发现/导入层，见 `crates/protocol/src/endpoint.rs`。"
+      },
+      {
+        "issue": 936,
+        "title": "新会话复用上次工作目录",
+        "evidence": "启动仅依据配置构造目标，不保存退出前的 Shell 目录，也没有重开时还原目录的步骤。 [config/lib.rs:104](../../crates/config/src/lib.rs#L104)、[interaction.rs:27](../../apps/windterm/src/desktop/interaction.rs#L27)"
+      },
+      {
+        "issue": 1096,
+        "title": "新增 WSL 发行版未自动出现在会话面板",
+        "evidence": "启动列表只从配置创建，不扫描本机可用的 WSL 发行版，重启也不会自动新增条目。 [config/lib.rs:392](../../crates/config/src/lib.rs#L392)、[picker.rs:51](../../apps/windterm/src/desktop/picker.rs#L51)"
+      },
+      {
+        "issue": 1960,
+        "title": "从指定目录启动终端",
+        "evidence": "命令行不接受裸目录参数，连接配置也无工作目录字段。 [入口 L48](../../apps/windterm/src/main.rs#L48) · [配置 L104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2098,
+        "title": "自动发现并导入 WSL 发行版为 Shell 会话",
+        "evidence": "只从配置建立会话，可手动指定程序，但不会枚举 WSL 发行版。 [配置 L148](../../crates/config/src/lib.rs#L148) · [配置 L392](../../crates/config/src/lib.rs#L392)"
+      },
+      {
+        "issue": 2458,
+        "title": "新会话始终使用 cmd 语法方案",
+        "evidence": "可指定 Shell 程序和终端型号，但没有按 Shell 选择并保存语法方案的配置。 [config:73](../../crates/config/src/lib.rs#L73) [config:104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2534,
+        "title": "将底部 Shell 的启动程序改为 PowerShell",
+        "evidence": "普通会话能配置程序，但底部面板固定连接 `Endpoint::shell()`，不读取独立的面板启动程序。 [interaction:94](../../apps/windterm/src/desktop/interaction.rs#L94) [config:148](../../crates/config/src/lib.rs#L148)"
+      },
+      {
+        "issue": 2562,
+        "title": "恢复标签时一并恢复上次工作路径",
+        "evidence": "布局保存会话、标题、配色和分屏，不保存每个 Shell 的当前目录，重启会重新创建进程。 [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18) [pty:41](../../crates/protocol/src/pty.rs#L41)"
+      },
+      {
+        "issue": 2660,
+        "title": "以管理员权限启动 Git Bash",
+        "evidence": "自定义程序和 Shell 只指定路径及参数，未提供单次提升权限的启动选项。 [pty.rs#L36](../../crates/protocol/src/pty.rs#L36-L48)"
+      },
+      {
+        "issue": 2684,
+        "title": "无法自动识别 Anaconda 环境",
+        "evidence": "本地 Shell 使用默认程序或配置的路径和参数，没有环境扫描和自动注册。 [pty.rs#L36](../../crates/protocol/src/pty.rs#L36-L48)、[config/lib.rs#L104](../../crates/config/src/lib.rs#L104-L115)"
+      }
+    ]
+  },
+  {
+    "theme": "命令行启动与桌面集成",
+    "items": [
+      {
+        "issue": 102,
+        "title": "支持 URL 协议",
+        "evidence": "没有 URL scheme 注册或外部启动入口，CLI 只接受显式参数。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 807,
+        "title": "从命令行直接批量创建 SSH 连接",
+        "evidence": "CLI 可选已有会话，创建列表来自配置。没有接收一组临时目标并写入新会话的参数。 [main.rs:48](../../apps/windterm/src/main.rs#L48)、[config/lib.rs:392](../../crates/config/src/lib.rs#L392)"
+      },
+      {
+        "issue": 950,
+        "title": "像 PuTTY 一样从命令行直连临时目标",
+        "evidence": "快速连接解析器没有接入 CLI，命令行只选择已配置会话，未提供直接输入临时目的地的参数。 [main.rs:48](../../apps/windterm/src/main.rs#L48)、[quick_connect.rs:49](../../crates/workbench/src/quick_connect.rs#L49)"
+      },
+      {
+        "issue": 1000,
+        "title": "Windows 关闭窗口后隐藏到托盘",
+        "evidence": "当前窗口结束时发出关闭命令，未发现系统托盘图标、隐藏及恢复窗口的逻辑。 [native.rs:254](../../apps/windterm/src/desktop/native.rs#L254)"
+      },
+      {
+        "issue": 1942,
+        "title": "设为默认终端并从 EVE-NG 启动",
+        "evidence": "入口解析本地选项和会话名称，未实现系统默认终端注册或外部连接 URI 调度。 [入口 L38](../../apps/windterm/src/main.rs#L38)"
+      },
+      {
+        "issue": 2435,
+        "title": "通过命令行参数直接快速连接 SSH 主机",
+        "evidence": "`--session` 选择配置中的会话。库有快速连接解析器，但命令行没有接受临时目标的参数。 [main:48](../../apps/windterm/src/main.rs#L48) [应用/live:120](../../apps/windterm/src/live.rs#L120) [quick_connect:49](../../crates/workbench/src/quick_connect.rs#L49)"
+      },
+      {
+        "issue": 2682,
+        "title": "从系统右键菜单打开指定会话",
+        "evidence": "有命令行选择会话的参数，未提供系统菜单注册，窗口入口也未接收单个会话参数。 [main.rs#L48](../../apps/windterm/src/main.rs#L48-L64)、[main.rs#L153](../../apps/windterm/src/main.rs#L153-L164)"
+      },
+      {
+        "issue": 2798,
+        "title": "支持 Windows 任务栏跳转列表",
+        "evidence": "原生窗口未注册任务栏最近会话或快捷任务列表。 [native.rs#L10](../../apps/windterm/src/desktop/native.rs#L10-L23)、[main.rs#L48](../../apps/windterm/src/main.rs#L48-L64)"
+      },
+      {
+        "issue": 2895,
+        "title": "Ubuntu 中自动生成桌面快捷方式",
+        "evidence": "命令行和打包清单未提供生成桌面入口的命令或安装钩子。 [main.rs#L48](../../apps/windterm/src/main.rs#L48-L90)、[windterm/Cargo.toml#L1](../../apps/windterm/Cargo.toml#L1-L26)"
+      },
+      {
+        "issue": 2921,
+        "title": "命令行启动窗口并指定初始工作目录",
+        "evidence": "已有窗口启动参数，但没有指定起始目录的选项，不能按原帖场景传入目录。 [main.rs#L48](../../apps/windterm/src/main.rs#L48-L64)、[main.rs#L153](../../apps/windterm/src/main.rs#L153-L164)"
+      },
+      {
+        "issue": 3144,
+        "title": "Windows 双击程序不出现窗口",
+        "evidence": "[main.rs#L156](../../apps/windterm/src/main.rs#L156) 只有显式选择 `--window` 且构建时启用 native 才打开窗口，默认读取标准输入。"
+      },
+      {
+        "issue": 3633,
+        "title": "Ubuntu Wayland 启动、提示符残留与桌面图标",
+        "evidence": "[Cargo.toml#L31](../../apps/windterm/Cargo.toml#L31) 已启用 Wayland，回放 OSC 3008 也无显示残留。仓库仍缺桌面启动项和生成图标的流程。"
+      }
+    ]
+  },
+  {
+    "theme": "串口通信与设备设置",
+    "items": [
+      {
+        "issue": 28,
+        "title": "串口按 Tab 补全时出现乱码",
+        "evidence": "串口实现只配置设备和波特率，没有字符集/补全控制；VT 测试未覆盖该串口交互，存在显示缺口。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 66,
+        "title": "串口输出乱码",
+        "evidence": "串口配置没有字符集选择，原始字节直接进入 UTF-8 终端解析，存在非 UTF-8 设备显示缺口。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 134,
+        "title": "串口输出未对齐",
+        "evidence": "串口固定 8N1 且没有换行/字符集选项，行首对齐无法配置或校正。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 235,
+        "title": "串口二维码显示异常",
+        "evidence": "串口通道只保证字节收发，二维码依赖的字体/终端图形显示没有专门验证。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 254,
+        "title": "串口终端字符集问题",
+        "evidence": "串口没有字符集设置，接收字节直接进入 UTF-8 VT 解析，非 UTF-8 设备存在乱码风险。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 346,
+        "title": "串口批量发送夹杂异常命令",
+        "evidence": "串口发送器只排队原始字节，没有按提示符确认的命令队列。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 473,
+        "title": "串口快速命令换行跳过提示符",
+        "evidence": "快速命令直接把换行写入串口，没有等待提示符或补发策略，存在串口交互缺口。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 544,
+        "title": "串口会话无法设置插入符样式",
+        "evidence": "插入符样式不在 Serial/SessionProfile 配置中，保存后会回到终端默认。（依据：`crates/protocol/src/lib.rs` 的串口通道与 `crates/terminal/tests/vt.rs` 回归测试）"
+      },
+      {
+        "issue": 703,
+        "title": "打开串口会话时临时选择端口",
+        "evidence": "`ConnectionSpec` 要求预先指定串口设备。启动选择器只能选择已有会话，无法临时换端口。 [config/lib.rs:162](../../crates/config/src/lib.rs#L162)、[picker.rs:63](../../apps/windterm/src/desktop/picker.rs#L63) [批次 2](batch-2.md#L42)、[批次 3](batch-3.md#L67)"
+      },
+      {
+        "issue": 935,
+        "title": "拔出串口设备后崩溃",
+        "evidence": "串口读线程把设备错误转换为会话事件，但没有针对设备拔出的 UI 恢复流程，见 `crates/protocol/src/lib.rs`。"
+      },
+      {
+        "issue": 1016,
+        "title": "串口连接偶发乱码",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1025,
+        "title": "串口传输进度条错误",
+        "evidence": "Modem 传输在 `crates/workbench/src/transfer/modem.rs` 及 `crates/workbench/tests/modem.rs` 记录已传字节并验证协议进度，未见 lrzsz 进度条的同一实现。"
+      },
+      {
+        "issue": 1063,
+        "title": "串口右键无法清屏",
+        "evidence": "右键没有清屏选项。串口能解析对端发来的擦除序列，但无法从工作台右键主动清屏。 [desktop.rs:490](../../apps/windterm/src/desktop.rs#L490)、[parser.rs:297](../../crates/terminal/src/parser.rs#L297)"
+      },
+      {
+        "issue": 1201,
+        "title": "串口中文显示异常",
+        "evidence": "串口通道按字节流处理，没有字符集选择或 GBK 解码层，见 `crates/protocol/src/lib.rs`。"
+      },
+      {
+        "issue": 2127,
+        "title": "串口内执行 rz 或 sz 后无法传输",
+        "evidence": "有独立串口 Modem 任务，但不能在已打开的交互会话上自动切换为文件收发。 [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100) · [入口 L93](../../apps/windterm/src/main.rs#L93)"
+      },
+      {
+        "issue": 2150,
+        "title": "串口希望支持 Kermit 文件收发",
+        "evidence": "命令行与传输枚举只提供 X、Y、Z 三种 Modem，没有 Kermit。 [Modem L12](../../crates/workbench/src/transfer/modem.rs#L12) · [入口 L64](../../apps/windterm/src/main.rs#L64)"
+      },
+      {
+        "issue": 2926,
+        "title": "新建串口会话时设置波特率和默认文本模式",
+        "evidence": "可在配置中写波特率，默认 115200。选择器不能编辑波特率，也没有数据格式切换项。 [config/lib.rs#L162](../../crates/config/src/lib.rs#L162-L165)、[desktop.rs#L143](../../apps/windterm/src/desktop.rs#L143-L156)"
+      },
+      {
+        "issue": 3015,
+        "title": "打开串口时界面可能长时间无响应",
+        "evidence": "在启动标签的线程内同步打开串口，读取超时不能限制设备打开耗时。驱动阻塞会连带阻塞界面，具体秒数未验证。 [interaction.rs#L27](../../apps/windterm/src/desktop/interaction.rs#L27-L39)、[protocol/lib.rs#L125](../../crates/protocol/src/lib.rs#L125-L131)"
+      },
+      {
+        "issue": 3024,
+        "title": "无法使用 VirtualBox 主机管道串口",
+        "evidence": "[protocol/lib.rs#L125](../../crates/protocol/src/lib.rs#L125) 将设备名交给串口驱动，没有将命名管道作为字节流打开的分支。"
+      },
+      {
+        "issue": 3074,
+        "title": "打开串口时无法指定置位 DTR",
+        "evidence": "[protocol/lib.rs#L126](../../crates/protocol/src/lib.rs#L126) 只指定设备、速率及超时，未提供 DTR 开关，实际初值依赖驱动。"
+      },
+      {
+        "issue": 3093,
+        "title": "显示串口设备的友好名称",
+        "evidence": "[config/lib.rs#L162](../../crates/config/src/lib.rs#L162) 只使用设备路径与波特率，[desktop/render.rs#L263](../../apps/windterm/src/desktop/render.rs#L263) 展示配置名，无设备枚举或系统描述。"
+      }
+    ]
+  },
+  {
+    "theme": "SFTP、SCP 与远端文件连接",
+    "items": [
+      {
+        "issue": 933,
+        "title": "部分 SSH 会话看不到远端目录",
+        "evidence": "本地对照中，普通 SSH 会尝试加载远端目录。仅增加 X11 选项后端点变为 `SshConfigured`，文件客户端拒绝该类型，面板只显示本地侧。 [config/lib.rs:169](../../crates/config/src/lib.rs#L169)、[sftp.rs:51](../../crates/workbench/src/sftp.rs#L51)"
+      },
+      {
+        "issue": 1098,
+        "title": "某些会话始终没有远程文件管理器",
+        "evidence": "[批次 2](batch-2.md#L345)在启用 X11 的 SSH 会话上复现了文件客户端创建失败、面板只显示本地目录的现象。[批次 4](batch-4.md#L154)称只有 SFTP 标签能创建远端文件客户端。两批对受影响的 SSH 会话范围描述不同。 [desktop.rs:575](../../apps/windterm/src/desktop.rs#L575)、[sftp.rs:51](../../crates/workbench/src/sftp.rs#L51)"
+      },
+      {
+        "issue": 1171,
+        "title": "右键增加 SCP 和 SFTP 传输",
+        "evidence": "资源管理器支持 SFTP/SCP 切换和复制，但只有键盘动作，没有右键命令入口，见 `crates/workbench/src/explorer.rs`。"
+      },
+      {
+        "issue": 2094,
+        "title": "通过跳板时 SFTP 二进制下载失败",
+        "evidence": "显式跳板生成扩展 SSH 端点，文件客户端只接受普通 SSH 或 SFTP。确认跳转集成缺口，未复现按文件类型失败。 [配置 L169](../../crates/config/src/lib.rs#L169) · [文件客户端 L50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2235,
+        "title": "经跳板连接后列远端目录失败",
+        "evidence": "显式配置跳板时文件面板拿不到可用客户端，无法列目录。原帖附带的冻结现象未经复现。 [配置 L169](../../crates/config/src/lib.rs#L169) · [文件客户端 L50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2260,
+        "title": "预览版经跳板传输时只能上传不能下载",
+        "evidence": "扩展 SSH 端点不能直接创建文件客户端，跳板传输支持有缺口，未重现仅下载失败的方向差异。另一项细节保留。 [配置 L169](../../crates/config/src/lib.rs#L169) · [文件客户端 L50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2323,
+        "title": "为同一会话单独指定 SFTP 端口",
+        "evidence": "可建独立 SFTP 配置并设端口，但从 SSH 标签打开面板时沿用其端口，没有第二个端口字段。 [config:104](../../crates/config/src/lib.rs#L104) [sftp:50](../../crates/workbench/src/sftp.rs#L50) [sftp:71](../../crates/workbench/src/sftp.rs#L71)"
+      },
+      {
+        "issue": 2495,
+        "title": "关闭会话标签时文件连接也消失",
+        "evidence": "关闭会移除该会话的整个视图，包括文件面板。配置仍保留，但没有独立留存的文件浏览窗口。 [interaction:70](../../apps/windterm/src/desktop/interaction.rs#L70) [desktop:105](../../apps/windterm/src/desktop.rs#L105)"
+      },
+      {
+        "issue": 2559,
+        "title": "让临时 Shell 会话具备 SSH 式文件传输能力",
+        "evidence": "Shell 只启动本地程序，独立 Modem 入口仅接受 TCP 或串口，不能附着已有 Shell 执行 rz/sz。 [pty:41](../../crates/protocol/src/pty.rs#L41) [modem:100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2703,
+        "title": "经终端跳至另一节点后文件面板未跟随",
+        "evidence": "面板按原会话配置建立文件客户端，不识别 Shell 内二次连接的节点。 [desktop.rs#L575](../../apps/windterm/src/desktop.rs#L575-L583)、[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50-L55)"
+      },
+      {
+        "issue": 2747,
+        "title": "多跳转发后直接使用 SFTP 面板",
+        "evidence": "SSH 支持串联跳板和端口转发，但文件客户端不接受带扩展选项的会话，不能直接复用该链路。 [ssh.rs#L61](../../crates/protocol/src/ssh.rs#L61-L85)、[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50-L55)"
+      },
+      {
+        "issue": 2759,
+        "title": "通过堡垒机连接后无法下载文件",
+        "evidence": "带跳板选项的 SSH 端点不能构造文件客户端，面板只获得本地侧。 [sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50-L55)、[desktop.rs#L575](../../apps/windterm/src/desktop.rs#L575-L583)"
+      },
+      {
+        "issue": 2788,
+        "title": "OpenWrt 缺少 SFTP 时希望改用 SCP 管理文件",
+        "evidence": "文件内容可选 SCP，目录列表仍依赖 SFTP，不能在只有 SCP 的设备上完整浏览。 [sftp.rs#L94](../../crates/workbench/src/sftp.rs#L94-L106)、[sftp.rs#L150](../../crates/workbench/src/sftp.rs#L150-L165)"
+      },
+      {
+        "issue": 2801,
+        "title": "仅有 SCP 的设备无法使用文件面板",
+        "evidence": "面板的 SCP 开关只更换文件传输命令，列目录仍需 SFTP。 [sftp.rs#L94](../../crates/workbench/src/sftp.rs#L94-L106)、[sftp.rs#L150](../../crates/workbench/src/sftp.rs#L150-L165)"
+      },
+      {
+        "issue": 3134,
+        "title": "远端启动脚本额外输出会干扰 SFTP",
+        "evidence": "[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50) 依赖系统 SFTP，未隔离远端启动脚本输出。另在 [sftp.rs#L395](../../crates/workbench/src/sftp.rs#L395) 逐行解析列表时，插入非列表文本也会失败。未确认中文本身是原因。"
+      },
+      {
+        "issue": 3572,
+        "title": "部分 SSH 会话无法启用 SFTP",
+        "evidence": "[desktop.rs#L575](../../apps/windterm/src/desktop.rs#L575) 尝试从会话端点构造客户端，[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50) 仅接受普通 SSH 或 SFTP。含扩展选项的 SSH 标签缺远端面板。"
+      }
+    ]
+  },
+  {
+    "theme": "文件面板、目录列表与文件属性",
+    "items": [
+      {
+        "issue": 304,
+        "title": "文件管理器改进",
+        "evidence": "已有冲突策略 Fail/Skip/Rename 和传输进度，但没有 cwd 跟随或桌面拖放。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 324,
+        "title": "本地 Shell 右键打开文件管理器",
+        "evidence": "本地浏览器支持目录操作，但没有调用系统文件管理器打开当前 cwd 的动作。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 452,
+        "title": "WSL 文件管理器路径",
+        "evidence": "Shell/WSL 端点没有把远端 Linux cwd 映射成本地文件面板路径。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 534,
+        "title": "文件管理器增加目录树",
+        "evidence": "文件面板只有当前目录列表，没有目录树导航。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 788,
+        "title": "文件面板响应鼠标侧键",
+        "evidence": "crossterm 和原生适配器只映射鼠标左、中、右键，`ExplorerAction` 没有侧键导航动作。 [native.rs:160](../../apps/windterm/src/desktop/native.rs#L160)、[桌面/explorer.rs:88](../../apps/windterm/src/desktop/explorer.rs#L88) [批次 2](batch-2.md#L91)、[批次 3](batch-3.md#L116)"
+      },
+      {
+        "issue": 1119,
+        "title": "预发布版无法新建文件夹",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1974,
+        "title": "SFTP 列表不显示所有者和所属组",
+        "evidence": "列表解析只返回类别、大小和名称，所有者与组字段未传给绘制层。 [文件客户端 L350](../../crates/workbench/src/sftp.rs#L350) · [文件面板 L189](../../apps/windterm/src/desktop/explorer.rs#L189)"
+      },
+      {
+        "issue": 1996,
+        "title": "WSL 会话的文件面板仍显示 Windows 目录",
+        "evidence": "本地根取宿主进程工作目录，Shell 端点不会映射到 WSL 文件系统。 [文件面板 L25](../../apps/windterm/src/desktop/explorer.rs#L25) · [文件客户端 L50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2318,
+        "title": "为不同会话同时打开多个文件管理器",
+        "evidence": "各会话保存独立面板状态，但绘制只取活动标签，文件面板显示后直接返回，无法同时并排看两组目录。 [desktop:105](../../apps/windterm/src/desktop.rs#L105) [工作台/render:173](../../apps/windterm/src/desktop/render.rs#L173)"
+      },
+      {
+        "issue": 2418,
+        "title": "拆分文件管理器窗口",
+        "evidence": "已有本地和远端双栏，但面板占用当前工作区。分屏操作只对终端标签生效。 [面板/explorer:119](../../apps/windterm/src/desktop/explorer.rs#L119) [工作台/render:176](../../apps/windterm/src/desktop/render.rs#L176) [desktop:610](../../apps/windterm/src/desktop.rs#L610)"
+      },
+      {
+        "issue": 2557,
+        "title": "文件管理器不显示 WSL 子系统目录",
+        "evidence": "本地根目录取工作台启动目录，远端仅从 SSH 或 SFTP 创建。没有 WSL 发行版枚举和专用路径映射。 [面板/explorer:28](../../apps/windterm/src/desktop/explorer.rs#L28) [desktop:575](../../apps/windterm/src/desktop.rs#L575) [sftp:50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2574,
+        "title": "文件面板不能列出远端根目录",
+        "evidence": "面板从 `.` 起步，在该位置执行上一级直接返回，也没有输入绝对路径的动作。底层可请求根目录，未复现原服务错误。 [explorer:224](../../crates/workbench/src/explorer.rs#L224) [面板/explorer:87](../../apps/windterm/src/desktop/explorer.rs#L87) [sftp:150](../../crates/workbench/src/sftp.rs#L150)"
+      },
+      {
+        "issue": 2679,
+        "title": "无法打开 WSL 中 Ubuntu 的文件系统",
+        "evidence": "本地侧从进程目录开始，远端侧只接受 SFTP 或普通 SSH，没有从 WSL Shell 自动定位发行版目录的入口。 [desktop/explorer.rs#L25](../../apps/windterm/src/desktop/explorer.rs#L25-L32)、[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50-L55)"
+      },
+      {
+        "issue": 2860,
+        "title": "文件管理器不能显示 GBK 目录名",
+        "evidence": "远端列表强制按 UTF-8 解码。无效字节会使整个列表报错，缺少 GBK 转码。 [sftp.rs#L391](../../crates/workbench/src/sftp.rs#L391-L402)"
+      },
+      {
+        "issue": 2949,
+        "title": "降序排序时仍将文件夹置顶",
+        "evidence": "本地和远端都使用名称排序，没有按类型优先分组或降序选项。 [files.rs#L33](../../crates/workbench/src/files.rs#L33-L35)、[sftp.rs#L408](../../crates/workbench/src/sftp.rs#L408-L411)"
+      },
+      {
+        "issue": 2958,
+        "title": "文件大小希望按 1024 换算并可调整显示格式",
+        "evidence": "文件只显示原始字节数，没有原帖的千进制换算，也不能切换为二进制单位。 [desktop/explorer.rs#L221](../../apps/windterm/src/desktop/explorer.rs#L221-L226)"
+      },
+      {
+        "issue": 3035,
+        "title": "Debian 远端文件缺少属主和组信息",
+        "evidence": "[sftp.rs#L350](../../crates/workbench/src/sftp.rs#L350) 长列表只返回类型、大小和名称，属主与组没有存入文件条目。"
+      }
+    ]
+  },
+  {
+    "theme": "文件路径导航与终端目录同步",
+    "items": [
+      {
+        "issue": 132,
+        "title": "实时显示路径",
+        "evidence": "大纲只按提示符/标题分段，不提供随远端 cwd 更新的路径状态栏。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 193,
+        "title": "文件夹跟随功能",
+        "evidence": "文件面板维护独立 cwd，未监听终端发出的 `cd`，没有跟随开关。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 448,
+        "title": "文件管理器上传快速定位目录",
+        "evidence": "文件选择/浏览器没有可输入路径的原生对话框适配，桌面拖放也未实现。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 450,
+        "title": "文件管理器目录与终端同步",
+        "evidence": "README 明确文件面板和交互终端各自维护目录，当前没有同步开关。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 859,
+        "title": "文件面板路径补全或点击终端文件名导航",
+        "evidence": "文件面板只能用列表和上级目录操作导航，缺少可编辑的路径框和补全器。终端热点也不识别文件名。 [桌面/explorer.rs:88](../../apps/windterm/src/desktop/explorer.rs#L88)、[desktop.rs:509](../../apps/windterm/src/desktop.rs#L509) [批次 2](batch-2.md#L147)、[批次 3](batch-3.md#L167)"
+      },
+      {
+        "issue": 872,
+        "title": "macOS 路径中的波浪号不展开",
+        "evidence": "应用直接打开传入的配置路径，文件浏览器把相对路径拼到当前目录。本地和 SFTP 路径都没有把 `~` 展开为主目录的通用步骤。 [config/lib.rs:252](../../crates/config/src/lib.rs#L252)、[files.rs:274](../../crates/workbench/src/files.rs#L274) [批次 2](batch-2.md#L156)、[批次 3](batch-3.md#L176)"
+      },
+      {
+        "issue": 883,
+        "title": "文件传输框粘贴路径后按回车切目录",
+        "evidence": "回车只能进入当前选中的目录，没有可粘贴路径的导航输入框。复制另用独立动作触发。 [桌面/explorer.rs:88](../../apps/windterm/src/desktop/explorer.rs#L88)、[工作台/explorer.rs:201](../../crates/workbench/src/explorer.rs#L201)"
+      },
+      {
+        "issue": 937,
+        "title": "文件管理器跟随终端当前目录",
+        "evidence": "文件面板为每个标签独立维护本地和远端目录，不监听终端的 cd。OSC 分支只更新标题，不通知文件面板切换目录。 [工作台/explorer.rs:109](../../crates/workbench/src/explorer.rs#L109)、[parser.rs:199](../../crates/terminal/src/parser.rs#L199) [批次 2](batch-2.md#L204)、[批次 4](batch-4.md#L23)"
+      },
+      {
+        "issue": 1026,
+        "title": "下载选目录时看不到本机所有分区",
+        "evidence": "本地根固定在工作台启动目录，越出根的绝对路径被拒绝，未枚举其他盘符。 [桌面/explorer.rs:28](../../apps/windterm/src/desktop/explorer.rs#L28)、[files.rs:274](../../crates/workbench/src/files.rs#L274)"
+      },
+      {
+        "issue": 1047,
+        "title": "目录随 cd 联动及关键字自定义上色",
+        "evidence": "OSC 只更新标题，不驱动文件面板路径。绘制只处理既有样式、搜索和选区等，不按用户词表上色。 [parser.rs:199](../../crates/terminal/src/parser.rs#L199)、[render.rs:404](../../apps/windterm/src/desktop/render.rs#L404)"
+      },
+      {
+        "issue": 2064,
+        "title": "文件面板缺少返回上级按钮及目录同步",
+        "evidence": "退格键可以逐级返回，远端在初始目录停止。没有对应的可点击按钮或跟随终端目录功能。 [文件面板 L87](../../apps/windterm/src/desktop/explorer.rs#L87) · [文件导航 L224](../../crates/workbench/src/explorer.rs#L224)"
+      },
+      {
+        "issue": 2075,
+        "title": "文件面板宽度、视图和上次目录无法保存",
+        "evidence": "布局快照只存标签和分屏，未保存文件视图。另述同名覆盖已有拒绝、跳过及保留两份策略。 [布局 L18](../../crates/workbench/src/layout/persistence.rs#L18) · [文件导航 L91](../../crates/workbench/src/explorer.rs#L91) · [文件导航 L258](../../crates/workbench/src/explorer.rs#L258)"
+      },
+      {
+        "issue": 2126,
+        "title": "文件面板隐藏后再打开不能跟随终端目录",
+        "evidence": "打开时初始化或复用原面板，未向 Shell 请求当前路径，重新显示不会同步目录。 [文件面板 L25](../../apps/windterm/src/desktop/explorer.rs#L25) · [文件导航 L109](../../crates/workbench/src/explorer.rs#L109)"
+      },
+      {
+        "issue": 2245,
+        "title": "为 SFTP 设置默认远端目录",
+        "evidence": "文件面板固定以相对路径点号作为初始目录，配置没有远端起始目录项。 [文件导航 L109](../../crates/workbench/src/explorer.rs#L109) · [配置 L104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2250,
+        "title": "文件管理器不自动跟随终端当前目录",
+        "evidence": "解析器未从终端输出提取目录变更，面板只响应自身的导航动作。 [VT解析 L199](../../crates/terminal/src/parser.rs#L199) · [文件导航 L201](../../crates/workbench/src/explorer.rs#L201)"
+      },
+      {
+        "issue": 2426,
+        "title": "文件面板无法持续跟随终端工作目录",
+        "evidence": "面板只响应导航与刷新动作，终端 OSC 只更新标题，未绑定持续目录跟随。 [explorer:196](../../crates/workbench/src/explorer.rs#L196) [parser:199](../../crates/terminal/src/parser.rs#L199)"
+      },
+      {
+        "issue": 2473,
+        "title": "在底栏显示终端当前绝对路径",
+        "evidence": "底栏依据编辑、同步等状态绘制，没有工作目录字段。解析器也未处理目录通知。 [工作台/render:299](../../apps/windterm/src/desktop/render.rs#L299) [parser:199](../../crates/terminal/src/parser.rs#L199)"
+      },
+      {
+        "issue": 2499,
+        "title": "如何启用文件面板与终端目录同步",
+        "evidence": "面板维护独立的远端路径，终端标题事件不会触发面板刷新，没有同步目录开关。 [explorer:109](../../crates/workbench/src/explorer.rs#L109) [parser:199](../../crates/terminal/src/parser.rs#L199)"
+      },
+      {
+        "issue": 2518,
+        "title": "为文件管理器收藏常用路径",
+        "evidence": "目录状态只保存在各自的面板中，导航动作和布局快照均无路径收藏。 [explorer:76](../../crates/workbench/src/explorer.rs#L76) [面板/explorer:87](../../apps/windterm/src/desktop/explorer.rs#L87) [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18)"
+      },
+      {
+        "issue": 2565,
+        "title": "经跳板连接时文件面板默认目录不合适",
+        "evidence": "面板以远端 `.` 为初始位置，不能为会话指定独立起始路径。配置了扩展跳板参数的目标也不被文件客户端接受。 [explorer:109](../../crates/workbench/src/explorer.rs#L109) [sftp:50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2615,
+        "title": "从远端初始目录返回根目录时无响应",
+        "evidence": "远端路径为 `.` 时按上一级会静默返回，无法继续向上。实际列目录在后台进行，未证实整窗假死。 [explorer:228](../../crates/workbench/src/explorer.rs#L228) [explorer:398](../../crates/workbench/src/explorer.rs#L398)"
+      },
+      {
+        "issue": 2753,
+        "title": "执行 cd 后文件面板路径更新缓慢",
+        "evidence": "解析器只处理标题类 OSC，面板不会接收终端当前目录更新，因此也无法及时跟随。 [parser.rs#L199](../../crates/terminal/src/parser.rs#L199-L210)、[workbench/explorer.rs#L195](../../crates/workbench/src/explorer.rs#L195-L235)"
+      },
+      {
+        "issue": 2760,
+        "title": "文件面板无法自动同步终端路径",
+        "evidence": "面板只响应导航动作，未监听终端目录变化。 [workbench/explorer.rs#L168](../../crates/workbench/src/explorer.rs#L168-L235)、[parser.rs#L199](../../crates/terminal/src/parser.rs#L199-L210)"
+      },
+      {
+        "issue": 2770,
+        "title": "自动同步终端文件夹无效",
+        "evidence": "面板刷新读取自己保存的路径，不解析当前 Shell 所在目录。 [workbench/explorer.rs#L195](../../crates/workbench/src/explorer.rs#L195-L235)"
+      },
+      {
+        "issue": 2782,
+        "title": "上传时粘贴本地目录路径直接跳转",
+        "evidence": "面板仅能逐层导航，打开时不接收普通粘贴事件。 [desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L104)、[desktop.rs#L475](../../apps/windterm/src/desktop.rs#L475-L487)"
+      },
+      {
+        "issue": 2986,
+        "title": "一键把文件面板切换到终端当前目录",
+        "evidence": "没有记录终端目录的控制序列处理分支，面板动作也没有从终端取路径的命令。 [workbench/explorer.rs#L168](../../crates/workbench/src/explorer.rs#L168-L235)、[parser.rs#L199](../../crates/terminal/src/parser.rs#L199-L210)"
+      },
+      {
+        "issue": 3014,
+        "title": "文件管理器缺少同步终端路径功能",
+        "evidence": "刷新只重新列出面板自己的目录，没有读取终端工作目录并跳转的操作。 [desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L104)、[workbench/explorer.rs#L195](../../crates/workbench/src/explorer.rs#L195-L235)"
+      },
+      {
+        "issue": 3117,
+        "title": "SFTP 返回上级或新建目录后未选中目标",
+        "evidence": "[workbench/explorer.rs#L54](../../crates/workbench/src/explorer.rs#L54) 只保留与原条目路径一致的选项，否则回到首项。[workbench/explorer.rs#L420](../../crates/workbench/src/explorer.rs#L420) 新建后只刷新列表。"
+      },
+      {
+        "issue": 3161,
+        "title": "本地文件选择器不能粘贴地址直达目录",
+        "evidence": "[desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87) 只有选择、逐级进入及返回动作，未提供地址输入栏。"
+      },
+      {
+        "issue": 3591,
+        "title": "下载目录需要记住最近位置",
+        "evidence": "[desktop/explorer.rs#L27](../../apps/windterm/src/desktop/explorer.rs#L27) 每个新面板从工作目录初始化，复用期间保留当前位置，[persistence.rs#L18](../../crates/workbench/src/layout/persistence.rs#L18) 不保存最近目录列表。"
+      },
+      {
+        "issue": 3649,
+        "title": "macOS 下载时找不到外部 exFAT 卷",
+        "evidence": "[desktop/explorer.rs#L28](../../apps/windterm/src/desktop/explorer.rs#L28) 从工作目录建立根，[files.rs#L274](../../crates/workbench/src/files.rs#L274) 不允许访问根外路径。没有系统卷选择器，外部挂载点可能不可达。"
+      }
+    ]
+  },
+  {
+    "theme": "文件选择、拖放与剪贴板传输",
+    "items": [
+      {
+        "issue": 133,
+        "title": "SFTP 拖放传输",
+        "evidence": "资源管理器提供按键传输和进度，没有桌面拖放事件到 SFTP 的适配。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 381,
+        "title": "拖放下载文件到目录",
+        "evidence": "传输面板没有桌面拖放目标目录事件，只有选择目录后启动任务。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 548,
+        "title": "拖放文件路径到 Shell",
+        "evidence": "桌面输入只把拖放识别为本地 UI 事件，没有路径插入 Shell 的拖放适配。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 758,
+        "title": "从文件面板拖放下载",
+        "evidence": "文件传输由标记和复制动作触发，原生输入未处理文件拖出事件。 [native.rs:152](../../apps/windterm/src/desktop/native.rs#L152)、[桌面/explorer.rs:94](../../apps/windterm/src/desktop/explorer.rs#L94)"
+      },
+      {
+        "issue": 762,
+        "title": "从剪贴板直接上传到 SFTP",
+        "evidence": "文件面板可见时跳过终端粘贴。面板复制只处理选中的文件，没有解析剪贴板文件对象并上传的入口。 [desktop.rs:476](../../apps/windterm/src/desktop.rs#L476)、[桌面/explorer.rs:88](../../apps/windterm/src/desktop/explorer.rs#L88) [批次 2](batch-2.md#L77)、[批次 3](batch-3.md#L102)"
+      },
+      {
+        "issue": 1187,
+        "title": "文件双栏拖拽和内置编辑器",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2021,
+        "title": "Windows 拖入文件后路径分隔符不符合预期",
+        "evidence": "原生输入只遍历常规事件，未接收拖入文件或按平台转换路径，整个拖放入口缺失。 [原生窗口 L185](../../apps/windterm/src/desktop/native.rs#L185) · [原生窗口 L113](../../apps/windterm/src/desktop/native.rs#L113)"
+      },
+      {
+        "issue": 2184,
+        "title": "双击复制、远端互拖及多协议文件管理",
+        "evidence": "选择按格处理，复制在本地与单个远端之间进行，无远端互拖、FTP、SMB 或 WebDAV 面板。 [交互 L161](../../apps/windterm/src/desktop/interaction.rs#L161) · [文件导航 L265](../../crates/workbench/src/explorer.rs#L265) · [端点 L9](../../crates/protocol/src/endpoint.rs#L9)"
+      },
+      {
+        "issue": 2286,
+        "title": "从 SFTP 面板拖文件到本地系统",
+        "evidence": "面板用 `c` 复制，原生鼠标拖动只转为终端选择，未向桌面导出文件拖放对象。 [面板/explorer:87](../../apps/windterm/src/desktop/explorer.rs#L87) [native:144](../../apps/windterm/src/desktop/native.rs#L144)"
+      },
+      {
+        "issue": 2445,
+        "title": "文件管理器不支持拖回本地，上传时窗口冻结",
+        "evidence": "面板只提供键盘复制，缺少远端到桌面拖放。任务异步执行，未证实上传会冻结整个窗口。 [面板/explorer:87](../../apps/windterm/src/desktop/explorer.rs#L87) [transfer:84](../../crates/workbench/src/transfer.rs#L84)"
+      },
+      {
+        "issue": 2519,
+        "title": "rz 上传时使用系统文件选择器",
+        "evidence": "独立 Modem 入口直接读取命令行文件路径，没有集成系统文件对话框，也不响应交互式 rz 自动选文件。 [main:64](../../apps/windterm/src/main.rs#L64) [modem:100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2748,
+        "title": "从系统文件管理器复制后按 Ctrl+V 上传",
+        "evidence": "面板忽略含 Ctrl 的按键和粘贴事件，上传必须在本地列表中选择项目后按 c。 [desktop/explorer.rs#L67](../../apps/windterm/src/desktop/explorer.rs#L67-L105)、[desktop.rs#L475](../../apps/windterm/src/desktop.rs#L475-L487)"
+      },
+      {
+        "issue": 2805,
+        "title": "拖入本地文件时向终端插入绝对路径",
+        "evidence": "输入分支处理键盘、文本、粘贴和指针事件，未读取拖入的文件路径。 [native.rs#L113](../../apps/windterm/src/desktop/native.rs#L113-L181)"
+      },
+      {
+        "issue": 2832,
+        "title": "macOS 不能把远端文件拖到本地下载",
+        "evidence": "下载需选中远端条目后执行复制，没有向系统文件管理器输出拖放数据的实现。 [desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L105)、[workbench/explorer.rs#L278](../../crates/workbench/src/explorer.rs#L278-L305)"
+      },
+      {
+        "issue": 2855,
+        "title": "Windows 文件面板不接受拖放上传",
+        "evidence": "没有处理操作系统拖入文件的事件，面板只提供键盘选择与复制。 [native.rs#L113](../../apps/windterm/src/desktop/native.rs#L113-L181)、[desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L104)"
+      },
+      {
+        "issue": 2933,
+        "title": "上传时不能双击文件直接选定",
+        "evidence": "面板通过键盘标记和复制，未提供鼠标双击选定并上传的交互。 [desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L104)、[desktop.rs#L500](../../apps/windterm/src/desktop.rs#L500-L508)"
+      },
+      {
+        "issue": 2984,
+        "title": "拖动远端文件或目录到本地下载",
+        "evidence": "面板可选中条目后复制下载，没有将远端条目拖出窗口的入口。 [workbench/explorer.rs#L265](../../crates/workbench/src/explorer.rs#L265-L305)、[desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L105)"
+      },
+      {
+        "issue": 2997,
+        "title": "无法从应用拖动文件到系统文件管理器",
+        "evidence": "指针拖动用于文本选择，文件面板没有提供系统拖出文件操作。 [native.rs#L144](../../apps/windterm/src/desktop/native.rs#L144-L181)、[desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87-L105)"
+      },
+      {
+        "issue": 3082,
+        "title": "Windows 文件选择希望使用系统通用对话框",
+        "evidence": "[desktop/explorer.rs#L25](../../apps/windterm/src/desktop/explorer.rs#L25) 自行创建双栏文件面板，未调用 Windows 通用选择器，不能接入其扩展。"
+      }
+    ]
+  },
+  {
+    "theme": "文件传输、冲突处理与权限",
+    "items": [
+      {
+        "issue": 282,
+        "title": "打开传输目标目录时崩溃",
+        "evidence": "当前资源管理器没有“传输目标目录”专用打开动作，无法对应该菜单操作。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 340,
+        "title": "上传后文件权限被修改",
+        "evidence": "传输阶段只校验字节数并发布文件，没有保留/设置远端 POSIX mode。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 361,
+        "title": "文件重复下载的冲突处理",
+        "evidence": "`ConflictPolicy` 已提供 Fail、Skip、Rename，传输测试覆盖同名保护。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 398,
+        "title": "覆盖正在使用的文件",
+        "evidence": "冲突策略默认 Fail，没有强制替换正在使用文件的远端操作。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 469,
+        "title": "上传后文件权限为 0600",
+        "evidence": "传输不设置远端 mode，发布后的权限受临时文件和 umask 影响，存在缺失。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 478,
+        "title": "文件管理器修改所有者和组",
+        "evidence": "文件 API 没有 chown/owner/group 操作，只有目录和文件基础管理。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 542,
+        "title": "批量下载与失败详情",
+        "evidence": "标记多项和递归传输已支持批量下载，但没有压缩打包和逐项失败报告。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 842,
+        "title": "SFTP 按其他权限上下文复制文件",
+        "evidence": "面板只以当前目标执行固定的文件操作，没有按单次复制请求切换执行上下文的选项。 [sftp.rs:167](../../crates/workbench/src/sftp.rs#L167)、[工作台/explorer.rs:265](../../crates/workbench/src/explorer.rs#L265)"
+      },
+      {
+        "issue": 845,
+        "title": "两个 SSH 会话之间直接传文件",
+        "evidence": "面板只有本地和单个远端两侧，复制方向限定为上传或下载，不能选择另一会话作为目标端。 [工作台/explorer.rs:265](../../crates/workbench/src/explorer.rs#L265)、[transfer.rs:203](../../crates/workbench/src/transfer.rs#L203)"
+      },
+      {
+        "issue": 918,
+        "title": "上传遇到同名文件时提示覆盖或跳过",
+        "evidence": "可预选报错、跳过或保留两份，单文件同名默认报错，没有逐个弹窗询问覆盖。 [工作台/explorer.rs:258](../../crates/workbench/src/explorer.rs#L258)、[工作台/explorer.rs:290](../../crates/workbench/src/explorer.rs#L290)"
+      },
+      {
+        "issue": 940,
+        "title": "下载时点击命令窗口仍无法输入",
+        "evidence": "文件面板显示时独占绘制和普通按键，鼠标不能直接切回命令区。收起面板后可继续下载并输入，未复现崩溃。 [render.rs:176](../../apps/windterm/src/desktop/render.rs#L176)、[desktop.rs:413](../../apps/windterm/src/desktop.rs#L413)"
+      },
+      {
+        "issue": 967,
+        "title": "上传占满网络且无法限制速度",
+        "evidence": "传输参数没有速率上限或带宽调节入口，存在控制能力缺口。实际上传慢及网络占满的程度未测量。 [sftp.rs:94](../../crates/workbench/src/sftp.rs#L94)、[sftp.rs:241](../../crates/workbench/src/sftp.rs#L241)"
+      },
+      {
+        "issue": 1023,
+        "title": "同名文件覆盖前弹出对比信息",
+        "evidence": "现有冲突策略为报错、跳过和保留两份，没有显示两侧文件差异并确认覆盖的对话框。 [工作台/explorer.rs:258](../../crates/workbench/src/explorer.rs#L258)、[工作台/explorer.rs:290](../../crates/workbench/src/explorer.rs#L290)"
+      },
+      {
+        "issue": 1058,
+        "title": "上传进度已满后仍可能失败",
+        "evidence": "核对长度后先写入全部字节数，再发布文件。后续硬链接仍可能失败，已传字节达到总量不代表任务成功。 [transfer.rs:364](../../crates/workbench/src/transfer.rs#L364)、[transfer.rs:370](../../crates/workbench/src/transfer.rs#L370)"
+      },
+      {
+        "issue": 1223,
+        "title": "永久关闭文件上传提示",
+        "evidence": "文件传输流程没有永久跳过上传确认的设置字段，见 `crates/config/src/workbench.rs`、`apps/windterm/src/desktop/explorer.rs`。"
+      },
+      {
+        "issue": 2060,
+        "title": "终端切换操作权限后文件上传仍沿用原权限",
+        "evidence": "文件操作从静态配置另起客户端，不继承当前交互式 Shell 中的权限变化。 [工作台 L575](../../apps/windterm/src/desktop.rs#L575) · [文件客户端 L50](../../crates/workbench/src/sftp.rs#L50)"
+      },
+      {
+        "issue": 2526,
+        "title": "终端切换运行角色后文件面板权限和目录不同步",
+        "evidence": "文件操作另起 SFTP 进程，初始位置为远端 `.`，不会继承交互 Shell 内部的上下文变化。 [sftp:50](../../crates/workbench/src/sftp.rs#L50) [explorer:109](../../crates/workbench/src/explorer.rs#L109)"
+      },
+      {
+        "issue": 3034,
+        "title": "文件管理器需要限速和收藏路径",
+        "evidence": "[workbench/explorer.rs#L20](../../crates/workbench/src/explorer.rs#L20) 没有收藏操作，[transfer.rs#L213](../../crates/workbench/src/transfer.rs#L213) 下载任务统计字节数，无速率设置。"
+      },
+      {
+        "issue": 3526,
+        "title": "Windows 下载长路径文件失败",
+        "evidence": "[sftp.rs#L327](../../crates/workbench/src/sftp.rs#L327) 在传给外部客户端前去掉 Windows 扩展路径前缀，未提供长路径回退，存在兼容性缺口。未在 Windows 验证失败阈值。"
+      },
+      {
+        "issue": 3547,
+        "title": "终端与文件管理器的远端权限不一致",
+        "evidence": "[sftp.rs#L50](../../crates/workbench/src/sftp.rs#L50) 另起 SFTP 客户端，不继承终端运行中变更的权限。扩展 SSH 端点也未接入此面板。"
+      }
+    ]
+  },
+  {
+    "theme": "文件打开、编辑与自动回传",
+    "items": [
+      {
+        "issue": 341,
+        "title": "集成文件编辑器",
+        "evidence": "编辑器只编辑本地发送文本，没有远端文件打开、保存和回传流程。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 714,
+        "title": "macOS 文件面板不能用指定默认编辑器打开文件",
+        "evidence": "文件面板按回车只能进入目录，选中普通文件会返回非目录错误。面板没有调用系统默认编辑器或指定外部程序的动作。 [工作台/explorer.rs:201](../../crates/workbench/src/explorer.rs#L201)、[桌面/explorer.rs:88](../../apps/windterm/src/desktop/explorer.rs#L88) [批次 2](batch-2.md#L50)、[批次 3](batch-3.md#L75)"
+      },
+      {
+        "issue": 984,
+        "title": "外部编辑器路径含空格时设置无效",
+        "evidence": "文件操作没有配置编辑器或打开普通文件的入口，缺口覆盖含空格路径，未归因于路径拆分。 [桌面/explorer.rs:74](../../apps/windterm/src/desktop/explorer.rs#L74)、[工作台/explorer.rs:201](../../crates/workbench/src/explorer.rs#L201)"
+      },
+      {
+        "issue": 1001,
+        "title": "Mac 文件管理器不能按设置选择打开程序",
+        "evidence": "普通文件没有打开动作，编辑动作也不含选择外部程序，无法实现指定应用打开。 [工作台/explorer.rs:207](../../crates/workbench/src/explorer.rs#L207)、[桌面/explorer.rs:74](../../apps/windterm/src/desktop/explorer.rs#L74)"
+      },
+      {
+        "issue": 1078,
+        "title": "Mac 文件管理器不能用指定应用打开文件",
+        "evidence": "文件列表按回车只能进入目录，缺少调用指定 macOS 应用打开文件及在编辑后回传的操作。 [工作台/explorer.rs:201](../../crates/workbench/src/explorer.rs#L201)、[桌面/explorer.rs:74](../../apps/windterm/src/desktop/explorer.rs#L74) [批次 2](batch-2.md#L327)、[批次 4](batch-4.md#L141)"
+      },
+      {
+        "issue": 1892,
+        "title": "macOS 无法为文件选择默认编辑器",
+        "evidence": "文件操作仅含新建、改名、复制和删除等，未接入系统编辑器选择与打开流程。 [文件面板 L73](../../apps/windterm/src/desktop/explorer.rs#L73) · [文件导航 L320](../../crates/workbench/src/explorer.rs#L320)"
+      },
+      {
+        "issue": 2027,
+        "title": "文件面板无法同时打开多个文件",
+        "evidence": "多选用于复制，回车只进入目录，没有批量打开普通文件的操作。 [文件导航 L201](../../crates/workbench/src/explorer.rs#L201) · [文件导航 L265](../../crates/workbench/src/explorer.rs#L265)"
+      },
+      {
+        "issue": 2037,
+        "title": "右键从文件面板打开 WinSCP",
+        "evidence": "文件操作未注册外部传输工具，右键分支仅在非文件视图中处理粘贴。 [文件面板 L73](../../apps/windterm/src/desktop/explorer.rs#L73) · [工作台 L493](../../apps/windterm/src/desktop.rs#L493)"
+      },
+      {
+        "issue": 2160,
+        "title": "SFTP 打开并编辑表格后自动回传失败",
+        "evidence": "缺打开、监视保存和回传的编辑流程。普通上传使用暂存文件，未证实会把原件清零。 [文件导航 L201](../../crates/workbench/src/explorer.rs#L201) · [传输 L320](../../crates/workbench/src/transfer.rs#L320)"
+      },
+      {
+        "issue": 2375,
+        "title": "指定远端文件编辑器并在保存后才提示回传",
+        "evidence": "面板回车只进入目录，文件操作中没有外部编辑器关联、变更监听及回传确认。 [explorer:202](../../crates/workbench/src/explorer.rs#L202) [面板/explorer:73](../../apps/windterm/src/desktop/explorer.rs#L73)"
+      },
+      {
+        "issue": 2541,
+        "title": "内嵌远端文件编辑器和智能辅助分析",
+        "evidence": "现有编辑器编写待发送的命令，文件操作不含内容编辑。选中文字仅可送往预置检索服务。 [editor:150](../../apps/windterm/src/desktop/editor.rs#L150) [面板/explorer:73](../../apps/windterm/src/desktop/explorer.rs#L73) [interaction:223](../../apps/windterm/src/desktop/interaction.rs#L223)"
+      },
+      {
+        "issue": 2596,
+        "title": "远端文件修改后自动确认并回传",
+        "evidence": "面板没有文件内容编辑和变更监视，文件任务由用户显式发起，不能设置变更后自动回传。 [explorer:202](../../crates/workbench/src/explorer.rs#L202) [explorer:320](../../crates/workbench/src/explorer.rs#L320)"
+      },
+      {
+        "issue": 2627,
+        "title": "通过 SFTP 打开不常见扩展名文件失败",
+        "evidence": "回车仅进入目录，未按文件后缀选择编辑器。普通文件均无法从面板直接打开，未复现原错误提示。 [explorer:202](../../crates/workbench/src/explorer.rs#L202) [面板/explorer:73](../../apps/windterm/src/desktop/explorer.rs#L73)"
+      },
+      {
+        "issue": 2715,
+        "title": "关闭远端文件修改提示并按需手动回传",
+        "evidence": "面板可手动复制，但不能打开远端文件进行编辑，也没有编辑后回传策略。 [workbench/explorer.rs#L201](../../crates/workbench/src/explorer.rs#L201-L210)、[workbench/explorer.rs#L265](../../crates/workbench/src/explorer.rs#L265-L305)"
+      },
+      {
+        "issue": 2816,
+        "title": "为远端文件操作单独配置临时目录",
+        "evidence": "本地浏览根取启动目录，工作台配置没有远端文件编辑所用临时目录的选项。 [desktop/explorer.rs#L25](../../apps/windterm/src/desktop/explorer.rs#L25-L32)、[workbench.rs#L43](../../crates/config/src/workbench.rs#L43-L55)"
+      },
+      {
+        "issue": 2827,
+        "title": "远端文件支持选择打开方式",
+        "evidence": "面板回车只进入目录，对普通文件返回非目录错误，不能指定外部编辑器。 [workbench/explorer.rs#L201](../../crates/workbench/src/explorer.rs#L201-L210)"
+      },
+      {
+        "issue": 3129,
+        "title": "SFTP 需要默认编辑器、上传提示音和修改提示设置",
+        "evidence": "[desktop/explorer.rs#L73](../../apps/windterm/src/desktop/explorer.rs#L73) 支持文件管理但无外部编辑回传，[workbench/explorer.rs#L431](../../crates/workbench/src/explorer.rs#L431) 完成后只更新状态和列表。"
+      },
+      {
+        "issue": 3545,
+        "title": "macOS 打开远端文件就提示变更，希望自动回传",
+        "evidence": "[desktop/explorer.rs#L73](../../apps/windterm/src/desktop/explorer.rs#L73) 没有远端编辑、变更监视及自动回传流程。按自动回传缺失判定，未确认误报。"
+      }
+    ]
+  },
+  {
+    "theme": "X/Y/ZModem 与 trzsz 文件传输",
+    "items": [
+      {
+        "issue": 108,
+        "title": "默认终端与大文件 ZModem",
+        "evidence": "支持 x/y/z Modem，但没有验证超大文件限制，也没有可配置的启动默认终端入口。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 427,
+        "title": "rz 上传中文文件名后乱码",
+        "evidence": "Modem 模块没有指定文件名的编码策略，也没有针对中文文件名的互操作测试。（依据：`crates/workbench/src/sftp.rs`、`crates/workbench/src/transfer.rs`、`crates/workbench/src/explorer.rs` 与 P4 文档）"
+      },
+      {
+        "issue": 640,
+        "title": "支持 trzsz",
+        "evidence": "`crates/workbench/src/transfer/modem.rs` 仅实现 XModem、YModem、ZModem，未实现 trzsz。"
+      },
+      {
+        "issue": 795,
+        "title": "支持 trzsz 传输并弹出文件选择框",
+        "evidence": "独立传输只列 X、Y、ZMODEM，未识别 trzsz 会话内请求或唤起选择器。 [main.rs:64](../../apps/windterm/src/main.rs#L64)、[transfer/modem.rs:94](../../crates/workbench/src/transfer/modem.rs#L94)"
+      },
+      {
+        "issue": 1913,
+        "title": "在会话中用 sz 下载小文件时停滞",
+        "evidence": "ZModem 须在独立命令行模式启动，交互会话不会接管 sz 请求。缺的是会话内接收能力。 [入口 L93](../../apps/windterm/src/main.rs#L93) · [入口 L106](../../apps/windterm/src/main.rs#L106)"
+      },
+      {
+        "issue": 2013,
+        "title": "经跳板使用 sz 多种参数均无法下载",
+        "evidence": "独立 ZModem 通道不接入 SSH 跳转会话，在终端里改变 sz 参数不能启动接收。 [入口 L93](../../apps/windterm/src/main.rs#L93) · [Modem L94](../../crates/workbench/src/transfer/modem.rs#L94)"
+      },
+      {
+        "issue": 2047,
+        "title": "macOS 下 rz 上传不显示实时百分比",
+        "evidence": "独立传输模式仅在交互控制台输出已传和总字节数，没有会话内 rz 百分比进度条。 [入口 L136](../../apps/windterm/src/main.rs#L136) · [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2081,
+        "title": "Mac 的 rz 和 sz 不显示中间百分比",
+        "evidence": "交互会话与独立传输互斥，独立模式显示字节数，没有内嵌百分比进度。 [入口 L136](../../apps/windterm/src/main.rs#L136) · [入口 L93](../../apps/windterm/src/main.rs#L93)"
+      },
+      {
+        "issue": 2193,
+        "title": "通过跳板执行多种 sz 命令均失败",
+        "evidence": "ZModem 只允许独立串口或 TCP，跳板 SSH 会话没有交互接收入口。下列七项按不同参数分别核查。 [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100) · [入口 L93](../../apps/windterm/src/main.rs#L93)"
+      },
+      {
+        "issue": 2194,
+        "title": "跳板会话直接执行 sz 无法下载",
+        "evidence": "普通 sz 发自 SSH 会话，独立接收器不接受该类端点。 [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2195,
+        "title": "跳板会话执行 sz -e 异常",
+        "evidence": "接收任务需要另开通道，-e 不会将当前终端数据导向接收器。 [入口 L106](../../apps/windterm/src/main.rs#L106) · [Modem L108](../../crates/workbench/src/transfer/modem.rs#L108)"
+      },
+      {
+        "issue": 2196,
+        "title": "跳板会话执行 sz -a 异常",
+        "evidence": "SSH 输出进入终端解析，未按 -a 的传输请求切换为文件接收。 [会话 L296](../../crates/session/src/lib.rs#L296) · [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2197,
+        "title": "跳板会话执行 sz -b 异常",
+        "evidence": "即使选择二进制传输，也没有从该 SSH 通道读取 ZModem 数据的入口。 [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2198,
+        "title": "跳板会话执行 sz -ae 异常",
+        "evidence": "参数组合不改变模式互斥限制，交互会话内不能启动独立接收任务。 [入口 L93](../../apps/windterm/src/main.rs#L93) · [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2199,
+        "title": "跳板会话执行 sz -be 异常",
+        "evidence": "当前通道只将输出交给终端，-be 组合也不会触发接收器接管。 [会话 L296](../../crates/session/src/lib.rs#L296) · [Modem L108](../../crates/workbench/src/transfer/modem.rs#L108)"
+      },
+      {
+        "issue": 2200,
+        "title": "跳板会话执行 sz -abe 异常",
+        "evidence": "三项组合仍走同一跳板终端，独立模式的通道限制不变。 [Modem L94](../../crates/workbench/src/transfer/modem.rs#L94) · [入口 L106](../../apps/windterm/src/main.rs#L106)"
+      },
+      {
+        "issue": 2225,
+        "title": "Mac M1 在 rz 和 sz 期间没有百分比进度条",
+        "evidence": "独立传输能显示字节计数，原生工作台没有随 rz 或 sz 启动的百分比进度条。 [入口 L136](../../apps/windterm/src/main.rs#L136) · [Modem L100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2332,
+        "title": "修正 Modem 目录提示并允许进入文件夹",
+        "evidence": "独立传输要求单个文件路径，未提供可进入目录的文件选择器。上游中文提示不复用。 [main:106](../../apps/windterm/src/main.rs#L106) [modem:30](../../crates/workbench/src/transfer/modem.rs#L30)"
+      },
+      {
+        "issue": 2385,
+        "title": "rz 上传时看不到实时百分比",
+        "evidence": "交互会话未接入 rz 进度。独立 Modem 命令虽定期刷新已传字节与总数，却没有会话底栏百分比。 [main:125](../../apps/windterm/src/main.rs#L125) [modem:100](../../crates/workbench/src/transfer/modem.rs#L100)"
+      },
+      {
+        "issue": 2543,
+        "title": "YModem 重传次数不能配置",
+        "evidence": "应答等待循环使用固定的 `ATTEMPTS = 10`，达到次数即失败，未开放配置字段。 [modem:21](../../crates/workbench/src/transfer/modem.rs#L21) [xy:29](../../crates/workbench/src/transfer/modem/xy.rs#L29)"
+      },
+      {
+        "issue": 2584,
+        "title": "trz 或 tsz 开始传输时没有弹出文件窗口",
+        "evidence": "内置 Modem 枚举仅有 X、Y、Z 三种，交互输出直接进入终端解析，没有 trzsz 握手或选文件入口。 [modem:12](../../crates/workbench/src/transfer/modem.rs#L12) [session:296](../../crates/session/src/lib.rs#L296)"
+      },
+      {
+        "issue": 2607,
+        "title": "macOS 下 sz 和 rz 不显示传输百分比",
+        "evidence": "交互终端没有关联的百分比控件。独立命令行任务打印已传和总字节，不提供会话内进度。 [modem:100](../../crates/workbench/src/transfer/modem.rs#L100) [main:139](../../apps/windterm/src/main.rs#L139)"
+      },
+      {
+        "issue": 2723,
+        "title": "Mac 会话内执行 rz 或 sz 不显示进度",
+        "evidence": "进度只在独立 Modem 命令中轮询输出，交互会话没有识别 rz 或 sz 并显示进度的入口。 [main.rs#L106](../../apps/windterm/src/main.rs#L106-L146)、[modem.rs#L94](../../crates/workbench/src/transfer/modem.rs#L94-L108)"
+      },
+      {
+        "issue": 2778,
+        "title": "增加 trzsz 传输支持",
+        "evidence": "内置 Modem 枚举只有 X、Y、Z 三种，没有 trzsz 会话集成。 [main.rs#L64](../../apps/windterm/src/main.rs#L64-L70)、[modem.rs#L12](../../crates/workbench/src/transfer/modem.rs#L12-L17)"
+      },
+      {
+        "issue": 2809,
+        "title": "Windows 会话内无法用 lrzsz 上传下载",
+        "evidence": "内置传输需独立启动，未提供从活动 SSH 窗口调用 lrzsz 的动作。 [main.rs#L93](../../apps/windterm/src/main.rs#L93-L117)、[modem.rs#L94](../../crates/workbench/src/transfer/modem.rs#L94-L108)"
+      },
+      {
+        "issue": 2906,
+        "title": "集成 trzsz 文件传输",
+        "evidence": "没有识别 trz 或 tsz 会话请求的处理器，独立传输只支持三种 Modem 协议。 [main.rs#L64](../../apps/windterm/src/main.rs#L64-L77)、[modem.rs#L12](../../crates/workbench/src/transfer/modem.rs#L12-L17)"
+      },
+      {
+        "issue": 3693,
+        "title": "ZModem 需要在不同系统间自动转换文件名编码",
+        "evidence": "[transfer/modem.rs#L31](../../crates/workbench/src/transfer/modem.rs#L31) 只接受可转成 Rust 字符串的名称并按 UTF-8 发送，[z.rs#L171](../../crates/workbench/src/transfer/modem/z.rs#L171) 未检测对端编码。未复现原始乱码。"
+      }
+    ]
+  },
+  {
+    "theme": "标签页、分屏与多窗口布局",
+    "items": [
+      {
+        "issue": 466,
+        "title": "标签自动并排排列",
+        "evidence": "分屏 API 支持手动方向/比例，缺少同步组的自动并排布局和拖拽分组。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 626,
+        "title": "重命名视图后重启未保存",
+        "evidence": "`crates/workbench/src/layout/persistence.rs` 能保存标题，但 `apps/windterm/src/desktop` 没有视图重命名交互入口，端到端功能缺失。"
+      },
+      {
+        "issue": 875,
+        "title": "双击标签最大化当前窗格",
+        "evidence": "鼠标按下只激活标签或窗格，没有双击计数和当前窗格最大化动作。 [desktop.rs:521](../../apps/windterm/src/desktop.rs#L521)、[native.rs:152](../../apps/windterm/src/desktop/native.rs#L152)"
+      },
+      {
+        "issue": 887,
+        "title": "拖动标签或鼠标分割视图",
+        "evidence": "鼠标拖动用于选择文字，分屏动作从隐藏标签中选取内容。比例可由快捷键或布局 API 调整，没有拖动标签分屏或拖拽分隔线的事件处理。 [desktop.rs:500](../../apps/windterm/src/desktop.rs#L500)、[desktop.rs:610](../../apps/windterm/src/desktop.rs#L610) [批次 2](batch-2.md#L166)、[批次 3](batch-3.md#L186)"
+      },
+      {
+        "issue": 966,
+        "title": "将单个标签设为只读",
+        "evidence": "输入限制由整个工作台统一处理，视图没有单标签只读属性，不能让其他标签继续输入。 [desktop.rs:104](../../apps/windterm/src/desktop.rs#L104)、[desktop.rs:372](../../apps/windterm/src/desktop.rs#L372)"
+      },
+      {
+        "issue": 1011,
+        "title": "仅让一个标签进入全屏",
+        "evidence": "专注模式只隐藏工作台框架，仍按原有分屏布局计算区域，没有单标签独占窗口动作。 [desktop.rs:637](../../apps/windterm/src/desktop.rs#L637)、[desktop.rs:253](../../apps/windterm/src/desktop.rs#L253)"
+      },
+      {
+        "issue": 1116,
+        "title": "会话标签排序",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1142,
+        "title": "设置视图只读",
+        "evidence": "工作台没有只读视图模式，见 `apps/windterm/src/desktop.rs`。"
+      },
+      {
+        "issue": 2014,
+        "title": "跨分屏快捷切换和全局数字跳转",
+        "evidence": "已有下一窗格操作，可绕过未显示标签。仍缺标签全局编号与 Alt 加数字直达。 [工作台 L603](../../apps/windterm/src/desktop.rs#L603) · [工作台 L701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 2129,
+        "title": "右键菜单加入水平和垂直分屏",
+        "evidence": "有两种分屏动作，右键只处理配置的粘贴行为，没有上下文菜单入口。 [工作台 L493](../../apps/windterm/src/desktop.rs#L493) · [工作台 L610](../../apps/windterm/src/desktop.rs#L610)"
+      },
+      {
+        "issue": 2165,
+        "title": "把终端拖到另一台显示器成为浮动窗口",
+        "evidence": "原生入口创建一个工作台，分屏只改变内部窗格，无法分离为第二个窗口。 [原生窗口 L19](../../apps/windterm/src/desktop/native.rs#L19) · [工作台 L610](../../apps/windterm/src/desktop.rs#L610)"
+      },
+      {
+        "issue": 2345,
+        "title": "一键恢复默认布局",
+        "evidence": "启动时可回退到配置布局，运行中命令表没有重置布局操作。 [desktop:161](../../apps/windterm/src/desktop.rs#L161) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2516,
+        "title": "增加会话历史及断开后自动关闭选项",
+        "evidence": "断开后保留终端画面，工作台未自动删标签，也没有从历史列表重开已关闭项的动作。 [session:318](../../crates/session/src/lib.rs#L318) [desktop:330](../../apps/windterm/src/desktop.rs#L330) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2575,
+        "title": "固定常用会话并在下次启动时恢复",
+        "evidence": "可配置启动会话和保存布局，但没有会话固定标记、固定排序或从界面管理置顶项的操作。 [config:94](../../crates/config/src/lib.rs#L94) [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2577,
+        "title": "把会话拆成独立窗口放到不同显示器",
+        "evidence": "原生入口只创建一个工作台窗口，分屏改变同一布局树，未提供标签脱离到其他窗口的操作。 [native:19](../../apps/windterm/src/desktop/native.rs#L19) [layout:309](../../crates/workbench/src/layout.rs#L309)"
+      },
+      {
+        "issue": 2743,
+        "title": "PowerShell 启动慢且恢复了已退出的会话",
+        "evidence": "通道结束不会移除标签。补测停止一个会话、保存布局再重启，其状态恢复为运行中。未测 PowerShell 启动耗时。 [desktop.rs#L318](../../apps/windterm/src/desktop.rs#L318-L335)、[desktop.rs#L214](../../apps/windterm/src/desktop.rs#L214-L231)"
+      },
+      {
+        "issue": 2796,
+        "title": "连续向右分屏不断挤窄当前窗格",
+        "evidence": "只把当前叶节点按一半拆开，实测在 160 列中连续拆分三次，列宽依次为 80、40、20、20。 [layout.rs#L136](../../crates/workbench/src/layout.rs#L136-L162)、[geometry.rs#L51](../../crates/workbench/src/layout/geometry.rs#L51-L62)"
+      },
+      {
+        "issue": 2896,
+        "title": "平铺布局命令未使多个窗口平铺",
+        "evidence": "分屏仅对当前窗格和一个隐藏标签操作，没有一次平铺全部标签的动作。 [desktop.rs#L610](../../apps/windterm/src/desktop.rs#L610-L627)、[layout.rs#L309](../../crates/workbench/src/layout.rs#L309-L329)"
+      },
+      {
+        "issue": 2927,
+        "title": "macOS 无法关闭未连接的标签",
+        "evidence": "补测逐个关闭五个未连接标签，最后一个标签无论连接状态都禁止关闭。多个标签时可关闭已断开的项，其他间歇性失灵未复现。 [desktop.rs#L608](../../apps/windterm/src/desktop.rs#L608-L609)、[interaction.rs#L70](../../apps/windterm/src/desktop/interaction.rs#L70-L76)"
+      },
+      {
+        "issue": 2939,
+        "title": "将标签栏移至底部",
+        "evidence": "标签命中区固定在首行，顶部行数按专注状态决定，没有底部位置选项。 [render.rs#L149](../../apps/windterm/src/desktop/render.rs#L149-L166)、[desktop.rs#L249](../../apps/windterm/src/desktop.rs#L249-L251)"
+      },
+      {
+        "issue": 2961,
+        "title": "锁定当前布局和分屏比例",
+        "evidence": "遮屏会阻断全部交互，缺少只禁止移动和调整布局、同时允许终端输入的开关。 [desktop.rs#L458](../../apps/windterm/src/desktop.rs#L458-L468)、[desktop.rs#L628](../../apps/windterm/src/desktop.rs#L628-L631)"
+      },
+      {
+        "issue": 3065,
+        "title": "拖动标签到独立窗口",
+        "evidence": "[native.rs#L18](../../apps/windterm/src/desktop/native.rs#L18) 只创建一个工作台窗口，[desktop.rs#L505](../../apps/windterm/src/desktop.rs#L505) 点击标签仅激活，没有拆出窗口操作。"
+      },
+      {
+        "issue": 3613,
+        "title": "重启后只能恢复一个窗口",
+        "evidence": "[persistence.rs#L18](../../crates/workbench/src/layout/persistence.rs#L18) 快照只含一套标签、焦点与窗格树，[native.rs#L18](../../apps/windterm/src/desktop/native.rs#L18) 只启动一个窗口，无多工作区恢复。"
+      }
+    ]
+  },
+  {
+    "theme": "工作台面板、菜单与窗口交互",
+    "items": [
+      {
+        "issue": 195,
+        "title": "侧栏面板可隐藏",
+        "evidence": "工作台能按 Esc 隐藏文件面板，但没有可持久化的侧栏面板开关集合。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 205,
+        "title": "专注模式保存独立窗口尺寸",
+        "evidence": "布局持久化只保存标签、标题、颜色和分屏，未保存普通/专注模式的独立窗口尺寸。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 300,
+        "title": "专注模式隐藏标题栏",
+        "evidence": "专注模式只隐藏工作区侧栏/标签栏，原生标题栏没有统一隐藏选项。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 308,
+        "title": "增加窗口折叠功能",
+        "evidence": "布局支持分屏和专注模式，但没有 VS Code 式窗口折叠状态。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 322,
+        "title": "Linux 帮助菜单不可用",
+        "evidence": "当前命令菜单没有帮助/About 页面动作，Linux 桌面也没有单独帮助资源。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 699,
+        "title": "会话栏随鼠标移入移出自动显隐",
+        "evidence": "侧栏宽度由专注状态和窗口列数决定，普通悬停不会改变显隐状态。 [desktop.rs:241](../../apps/windterm/src/desktop.rs#L241)、[native.rs:144](../../apps/windterm/src/desktop/native.rs#L144)"
+      },
+      {
+        "issue": 880,
+        "title": "用同一快捷键显示和隐藏面板",
+        "evidence": "文件面板可以切换，Shell 面板也可切换，会话侧栏仍只能随专注状态和宽度改变，缺少独立开关。 [desktop.rs:575](../../apps/windterm/src/desktop.rs#L575)、[desktop.rs:241](../../apps/windterm/src/desktop.rs#L241)"
+      },
+      {
+        "issue": 1002,
+        "title": "合并标题栏和菜单栏",
+        "evidence": "原生窗口配置只涉及尺寸、透明度等，标签和快捷栏绘制在客户区，没有标题栏合并选项。 [native.rs:11](../../apps/windterm/src/desktop/native.rs#L11)、[render.rs:149](../../apps/windterm/src/desktop/render.rs#L149)"
+      },
+      {
+        "issue": 1053,
+        "title": "通过全局热键跨 Windows 桌面显隐窗口",
+        "evidence": "只消费当前窗口收到的快捷键，没有注册系统热键，也没有跨虚拟桌面移动窗口的操作。 [native.rs:195](../../apps/windterm/src/desktop/native.rs#L195)、[desktop.rs:701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 1054,
+        "title": "增加一键显示或隐藏窗口的快捷键",
+        "evidence": "关闭窗口会结束原生界面，动作列表未提供隐藏并再次唤回窗口的命令。 [native.rs:254](../../apps/windterm/src/desktop/native.rs#L254)、[config/workbench.rs:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 2205,
+        "title": "帮助及关于菜单不可用",
+        "evidence": "有命令行帮助，工作台命令列表未提供帮助或关于页面。 [入口 L85](../../apps/windterm/src/main.rs#L85) · [命令菜单 L8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2461,
+        "title": "侧栏悬停显示并让匹配规则只执行一次",
+        "evidence": "侧栏由宽度和专注模式决定，悬停不展开。动作列表也没有可设一次性执行的触发器。 [desktop:241](../../apps/windterm/src/desktop.rs#L241) [native:144](../../apps/windterm/src/desktop/native.rs#L144) [配置/workbench:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 2500,
+        "title": "简化界面、增加右键菜单并允许隐藏标题栏",
+        "evidence": "右键仅可配置为粘贴，原生窗口选项没有无边框切换。专注模式只影响窗口内部布局。 [desktop:490](../../apps/windterm/src/desktop.rs#L490) [native:11](../../apps/windterm/src/desktop/native.rs#L11) [desktop:637](../../apps/windterm/src/desktop.rs#L637)"
+      },
+      {
+        "issue": 2735,
+        "title": "右键另有用途时用 Shift+右键打开菜单",
+        "evidence": "右键只检查粘贴开关，原生鼠标事件也未保留修饰键，不能按 Shift 切换为菜单。 [desktop.rs#L488](../../apps/windterm/src/desktop.rs#L488-L499)、[native.rs#L104](../../apps/windterm/src/desktop/native.rs#L104-L110)"
+      },
+      {
+        "issue": 2761,
+        "title": "会话和文件等面板支持独立收缩",
+        "evidence": "会话树按宽度和专注状态显示，文件面板占用当前视图，没有各面板独立折叠停靠模式。 [desktop.rs#L241](../../apps/windterm/src/desktop.rs#L241-L251)、[render.rs#L173](../../apps/windterm/src/desktop/render.rs#L173-L179)"
+      },
+      {
+        "issue": 2795,
+        "title": "升级后终端内容不能填满窗口",
+        "evidence": "每个窗格在扣除时间栏后还预留一列，原生窗口也只按完整网格计列，右侧可能留白。 [desktop.rs#L279](../../apps/windterm/src/desktop.rs#L279-L286)、[native.rs#L187](../../apps/windterm/src/desktop/native.rs#L187-L193)"
+      },
+      {
+        "issue": 2811,
+        "title": "隐藏工具栏的状态重启后丢失",
+        "evidence": "专注状态启动时为关闭，配置能清空快捷动作，但不能持久隐藏整行或恢复专注状态。 [desktop.rs#L195](../../apps/windterm/src/desktop.rs#L195)、[workbench.rs#L43](../../crates/config/src/workbench.rs#L43-L55)"
+      },
+      {
+        "issue": 2990,
+        "title": "适配 macOS 全局菜单栏",
+        "evidence": "命令面板绘制在工作台网格内，没有注册系统级应用菜单。 [native.rs#L10](../../apps/windterm/src/desktop/native.rs#L10-L23)、[menu.rs#L155](../../apps/windterm/src/desktop/menu.rs#L155-L176)"
+      },
+      {
+        "issue": 2991,
+        "title": "高缩放全屏时右侧留白",
+        "evidence": "原生网格按完整单元取整，窗格文本还固定少一列。可确认存在留白机制，未测原帖高缩放下的空白宽度。 [native.rs#L185](../../apps/windterm/src/desktop/native.rs#L185-L193)、[desktop.rs#L279](../../apps/windterm/src/desktop.rs#L279-L286)"
+      },
+      {
+        "issue": 3146,
+        "title": "设置右键粘贴后缺少呼出菜单的替代操作",
+        "evidence": "[desktop.rs#L490](../../apps/windterm/src/desktop.rs#L490) 右键只检查是否粘贴，不处理修饰键菜单。命令面板独立于鼠标操作。"
+      }
+    ]
+  },
+  {
+    "theme": "主题配色、背景与图标",
+    "items": [
+      {
+        "issue": 62,
+        "title": "主题分享方式",
+        "evidence": "主题可在 TOML 中自定义，但没有主题导出、打包或分享流程，属于功能缺失。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 433,
+        "title": "自定义终端输出背景色",
+        "evidence": "Theme 仅定义终端前景、背景、光标和 16 色，没有针对 shell 输出区域的独立背景配置。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 617,
+        "title": "自定义背景图片",
+        "evidence": "`crates/config/src/theme.rs` 和 `apps/windterm/src/desktop/native.rs` 仅支持颜色、透明度和字体回退，没有背景图片配置或加载。"
+      },
+      {
+        "issue": 1977,
+        "title": "Windows 窗框颜色不随深色主题变化",
+        "evidence": "主题用于客户区绘制，视口未设置系统标题栏和边框的主题联动。 [原生窗口 L10](../../apps/windterm/src/desktop/native.rs#L10) · [原生窗口 L221](../../apps/windterm/src/desktop/native.rs#L221)"
+      },
+      {
+        "issue": 2008,
+        "title": "提供更多可选会话图标",
+        "evidence": "会话没有图标属性，树节点仅以文本符号区分文件夹和活动项。 [配置 L94](../../crates/config/src/lib.rs#L94) · [绘制 L249](../../apps/windterm/src/desktop/render.rs#L249)"
+      },
+      {
+        "issue": 2092,
+        "title": "自动跟随系统的深浅色偏好",
+        "evidence": "启动采用配置主题，运行中手动选取，未监听系统配色变化。 [工作台 L193](../../apps/windterm/src/desktop.rs#L193) · [命令菜单 L205](../../apps/windterm/src/desktop/menu.rs#L205)"
+      },
+      {
+        "issue": 2354,
+        "title": "支持自定义背景图",
+        "evidence": "主题包含颜色与色板，原生窗口以纯色矩形填充背景，无图像资源选项。 [theme:10](../../crates/config/src/theme.rs#L10) [native:224](../../apps/windterm/src/desktop/native.rs#L224)"
+      },
+      {
+        "issue": 2478,
+        "title": "让边框和文字背景跟随 GTK 或 Qt 配色",
+        "evidence": "应用按配置主题解析前景、背景和色板，原生绘制未读取 GTK 或 Qt 的配色方案。 [config:303](../../crates/config/src/lib.rs#L303) [native:214](../../apps/windterm/src/desktop/native.rs#L214)"
+      },
+      {
+        "issue": 2535,
+        "title": "在 macOS 更换应用图标",
+        "evidence": "原生窗口沿用默认选项，工作台设置没有选择图标的字段。没有重现上游替换资源后被恢复的过程。 [native:11](../../apps/windterm/src/desktop/native.rs#L11) [配置/workbench:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2686,
+        "title": "Windows 深色模式仍有白色窗口区域",
+        "evidence": "应用只在内容区绘制主题色，未为系统标题栏设置与应用主题联动的深色选项。 [native.rs#L10](../../apps/windterm/src/desktop/native.rs#L10-L17)、[native.rs#L221](../../apps/windterm/src/desktop/native.rs#L221-L240)"
+      },
+      {
+        "issue": 2831,
+        "title": "自定义主题中的图标",
+        "evidence": "主题只定义颜色及调色板，不加载图标资源或用户指定的 SVG。 [theme.rs#L9](../../crates/config/src/theme.rs#L9-L15)、[theme.rs#L119](../../crates/config/src/theme.rs#L119-L128)"
+      },
+      {
+        "issue": 2873,
+        "title": "为每个已保存会话分别设置背景色",
+        "evidence": "会话配置没有背景或主题字段，所有窗格都按工作台当前主题解析。 [config/lib.rs#L94](../../crates/config/src/lib.rs#L94-L100)、[render.rs#L345](../../apps/windterm/src/desktop/render.rs#L345-L351)"
+      },
+      {
+        "issue": 2878,
+        "title": "浅色系统主题下强制窗口顶边为黑色",
+        "evidence": "窗口构造只设置尺寸和透明度，主题没有单独的系统边框颜色。 [native.rs#L10](../../apps/windterm/src/desktop/native.rs#L10-L17)、[theme.rs#L9](../../crates/config/src/theme.rs#L9-L15)"
+      },
+      {
+        "issue": 2929,
+        "title": "Windows 黑色主题下标题栏仍为白色",
+        "evidence": "应用填充自身画布，未向系统标题栏同步深色设置，实际颜色取决于窗口管理器。 [native.rs#L10](../../apps/windterm/src/desktop/native.rs#L10-L17)、[native.rs#L221](../../apps/windterm/src/desktop/native.rs#L221-L225)"
+      },
+      {
+        "issue": 2953,
+        "title": "macOS 切换夜间模式时主题不跟随",
+        "evidence": "启动从配置读取主题，之后靠菜单手动切换，未监听系统明暗模式。 [desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192-L195)、[menu.rs#L201](../../apps/windterm/src/desktop/menu.rs#L201-L206)"
+      },
+      {
+        "issue": 3578,
+        "title": "设置自定义背景图",
+        "evidence": "[native.rs#L224](../../apps/windterm/src/desktop/native.rs#L224) 用主题颜色填充背景，[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 只有透明度等设置，没有图片路径或图层。"
+      }
+    ]
+  },
+  {
+    "theme": "字体、符号渲染与光标样式",
+    "items": [
+      {
+        "issue": 80,
+        "title": "菜单字体显示不佳",
+        "evidence": "原生渲染器没有字体族/字形配置字段，菜单字体问题无法在状态层处理。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 148,
+        "title": "支持修改字体",
+        "evidence": "配置与渲染器没有字体设置字段，修改字体属于当前实现缺失。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 160,
+        "title": "部分字符显示异常",
+        "evidence": "VT 解析器按 Unicode 字符绘制并有中文/宽字符测试，但没有字符集选择；该类编码差异仍是缺口。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 278,
+        "title": "部分字体渲染不佳",
+        "evidence": "字体由原生渲染器决定，仓库没有字体回退或 Powerline 字体校正设置。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 393,
+        "title": "移动光标时停止闪烁",
+        "evidence": "光标闪烁由 VT DECSCUSR 状态控制，没有“键盘移动后暂时停止闪烁”的本地策略。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 517,
+        "title": "插入符样式被重置",
+        "evidence": "插入符样式只来自 VT modes，工作台没有会话级持久化覆盖。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 594,
+        "title": "插入符设置不持久",
+        "evidence": "没有持久化 caret 形状字段，当前样式来自会话 VT 状态。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 666,
+        "title": "覆盖 Vim 光标设置",
+        "evidence": "解析器会响应远端 DECSCUSR 指令，`TerminalOptions` 缺少覆盖 Vim 光标形状的设置。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`） [批次 1](batch-1.md#L307)、[批次 3](batch-3.md#L38)"
+      },
+      {
+        "issue": 700,
+        "title": "macOS 显示 Powerline 提示符图标",
+        "evidence": "原生窗口使用固定等宽字体及预设回退，未提供 Powerline 字形集或用户指定字体的入口。 [native.rs:23](../../apps/windterm/src/desktop/native.rs#L23)、[native.rs:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 760,
+        "title": "macOS 无法自选终端字体",
+        "evidence": "字体来源为固定列表，绘制固定用 15 点等宽字体，未提供选择字体的配置。 [native.rs:23](../../apps/windterm/src/desktop/native.rs#L23)、[native.rs:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 798,
+        "title": "单独调整界面字号",
+        "evidence": "原生网格和等宽字号为常量，配置没有可独立调节的 UI 字号。 [native.rs:8](../../apps/windterm/src/desktop/native.rs#L8)、[native.rs:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 976,
+        "title": "界面字号与快捷键无法自由定制",
+        "evidence": "字号为固定值，通用快捷键写在匹配表中，只有快捷栏顺序可配。商业版本计划不作判断。 [native.rs:225](../../apps/windterm/src/desktop/native.rs#L225)、[desktop.rs:701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 1007,
+        "title": "p10k 提示符出现未知字符",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1898,
+        "title": "光标形状设置不生效",
+        "evidence": "解析器能记录块、下划线和竖线，终端配置无形状项，原生逐格绘制也未按该状态画光标。 [VT解析 L224](../../crates/terminal/src/parser.rs#L224) · [配置 L73](../../crates/config/src/lib.rs#L73) · [原生窗口 L225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 1989,
+        "title": "无法保存会话的插入符样式",
+        "evidence": "光标形状由运行时控制序列决定，终端和会话配置都没有可保存的形状字段。 [配置 L73](../../crates/config/src/lib.rs#L73) · [配置 L94](../../crates/config/src/lib.rs#L94) · [VT解析 L224](../../crates/terminal/src/parser.rs#L224)"
+      },
+      {
+        "issue": 2052,
+        "title": "默认会话的闪烁竖线设置不能保存",
+        "evidence": "未定义可持久化的默认光标形状与闪烁策略，运行时可由控制序列修改。 [配置 L73](../../crates/config/src/lib.rs#L73) · [VT解析 L224](../../crates/terminal/src/parser.rs#L224)"
+      },
+      {
+        "issue": 2189,
+        "title": "无法调整光标形状及闪烁",
+        "evidence": "解析器能记录形状和闪烁位，但缺用户配置项，原生绘制也未按这两个属性绘制光标。 [配置 L73](../../crates/config/src/lib.rs#L73) · [VT解析 L224](../../crates/terminal/src/parser.rs#L224) · [原生窗口 L225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 2553,
+        "title": "cmd 配色与可见光标位置异常",
+        "evidence": "单会话入口会定位并显示光标，工作台先隐藏光标，原生网格也只绘制文字与背景，缺少对应的可见输入光标。未证实特定配色错误。 [应用/live:113](../../apps/windterm/src/live.rs#L113) [desktop:54](../../apps/windterm/src/desktop.rs#L54) [native:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 2618,
+        "title": "同一手表符号在不同电脑上外观不同",
+        "evidence": "原生窗口依次尝试本机的候选字体，未固定该符号的字形资源，因此不同机器可能采用不同字形。 [native:23](../../apps/windterm/src/desktop/native.rs#L23) [native:225](../../apps/windterm/src/desktop/native.rs#L225)"
+      },
+      {
+        "issue": 2800,
+        "title": "会话插入符形状更改后无法保存",
+        "evidence": "解析器可临时变更形状，但配置和会话结构不保存光标样式。 [config/lib.rs#L73](../../crates/config/src/lib.rs#L73-L100)、[parser.rs#L224](../../crates/terminal/src/parser.rs#L224-L233)"
+      },
+      {
+        "issue": 2853,
+        "title": "Cascadia Code 中的 Nerd 符号渲染不完整",
+        "evidence": "使用预设回退字体和固定字号，没有加载指定 Nerd 字体或为特殊字形调整单元的配置。 [native.rs#L23](../../apps/windterm/src/desktop/native.rs#L23-L42)、[native.rs#L225](../../apps/windterm/src/desktop/native.rs#L225-L241)"
+      },
+      {
+        "issue": 2857,
+        "title": "Zsh 主题的 Nerd Font 图形无法正确显示",
+        "evidence": "字符保留测试不保证字形覆盖，原生字体回退列表未包含专用符号字体，也不能在设置中指定。 [native.rs#L23](../../apps/windterm/src/desktop/native.rs#L23-L42)、[vt.rs#L466](../../crates/terminal/tests/vt.rs#L466)"
+      },
+      {
+        "issue": 2880,
+        "title": "无法把光标改为更细的形状",
+        "evidence": "解析器记录光标形状，但原生逐格绘制没有按该状态绘制细竖线，也无宽度配置。 [parser.rs#L224](../../crates/terminal/src/parser.rs#L224-L233)、[native.rs#L225](../../apps/windterm/src/desktop/native.rs#L225-L244)"
+      },
+      {
+        "issue": 2897,
+        "title": "去掉标签尾部编号并自定义光标色",
+        "evidence": "标签直接显示标题，没有自动尾号。主题虽定义光标色，原生绘制循环未用它绘制终端光标。 [render.rs#L149](../../apps/windterm/src/desktop/render.rs#L149-L156)、[native.rs#L225](../../apps/windterm/src/desktop/native.rs#L225-L244)"
+      },
+      {
+        "issue": 3052,
+        "title": "部分表情符号无法显示",
+        "evidence": "[tests/vt.rs#L44](../../crates/terminal/tests/vt.rs#L44) 已覆盖组合表情解析，但 [native.rs#L23](../../apps/windterm/src/desktop/native.rs#L23) 只补充固定字体，缺少完整表情字体回退和用户选项。"
+      },
+      {
+        "issue": 3143,
+        "title": "Oh My Posh 主题符号或间距异常",
+        "evidence": "[native.rs#L23](../../apps/windterm/src/desktop/native.rs#L23) 固定字体回退列表且按固定网格绘制，未提供 Powerline 专用字体选择。具体截图错位未复现。"
+      },
+      {
+        "issue": 3169,
+        "title": "OpenCode 图标缺失",
+        "evidence": "[native.rs#L25](../../apps/windterm/src/desktop/native.rs#L25) 字体列表不包含专用图标字体，也没有界面字体选择器。外层终端模式取决于外层字体。"
+      },
+      {
+        "issue": 3610,
+        "title": "OpenCode 输入时看不到光标",
+        "evidence": "[desktop.rs#L54](../../apps/windterm/src/desktop.rs#L54) 隐藏外层光标，[desktop/render.rs#L379](../../apps/windterm/src/desktop/render.rs#L379) 未在对应单元重画光标，[native.rs#L226](../../apps/windterm/src/desktop/native.rs#L226) 也只绘制背景与文字。[windterm/live.rs#L113](../../apps/windterm/src/live.rs#L113) 单会话模式会显示光标。"
+      }
+    ]
+  },
+  {
+    "theme": "字符编码与输入法",
+    "items": [
+      {
+        "issue": 125,
+        "title": "无法输入中文",
+        "evidence": "工作台没有桌面 IME 适配层，输入事件仅来自 crossterm/egui。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 321,
+        "title": "Linux 无法切换输入法",
+        "evidence": "终端输入使用 crossterm/egui，没有桌面输入法组合事件桥接。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 405,
+        "title": "fcitx5 无法切换中文输入法",
+        "evidence": "没有 fcitx/IME 事件桥接，Linux 桌面输入法切换不在终端层。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 659,
+        "title": "编码显示错误",
+        "evidence": "终端用 `vte` 按 UTF-8 解码。`TerminalOptions` 没有会话级字符集选项，无法按远端编码调整。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`） [批次 1](batch-1.md#L306)、[批次 3](batch-3.md#L37)"
+      },
+      {
+        "issue": 904,
+        "title": "同一跳板链路不能分别处理不同字符编码",
+        "evidence": "每个终端使用统一的 VTE 解码器，无按目标选择或中途切换字符编码的配置。 [terminal/lib.rs:143](../../crates/terminal/src/lib.rs#L143)、[config/lib.rs:73](../../crates/config/src/lib.rs#L73)"
+      },
+      {
+        "issue": 925,
+        "title": "意外出现未知编码字符",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 987,
+        "title": "SSH 运行一会后乱码",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1050,
+        "title": "Windows cmd 查看本地文件可能乱码",
+        "evidence": "无会话代码页转换，按 UTF-8 解析。用 GBK 中文字节回放得到替换字符，未确认原文件具体编码。 [terminal/lib.rs:235](../../crates/terminal/src/lib.rs#L235)、[config/lib.rs:73](../../crates/config/src/lib.rs#L73)"
+      },
+      {
+        "issue": 1193,
+        "title": "git log 显示乱码",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2148,
+        "title": "在当前会话动态切换中文字符集",
+        "evidence": "配置无字符集选项，解析器没有运行时切换 GBK、GB18030 或 GB2312 解码器的入口。 [配置 L73](../../crates/config/src/lib.rs#L73) · [VT解析 L96](../../crates/terminal/src/parser.rs#L96)"
+      },
+      {
+        "issue": 3054,
+        "title": "不重连就切换会话字符集",
+        "evidence": "[config/lib.rs#L73](../../crates/config/src/lib.rs#L73) 只设置尺寸、回滚和终端型号，[terminal/lib.rs#L231](../../crates/terminal/src/lib.rs#L231) 将原始字节交给同一解析器，无在线转码。"
+      },
+      {
+        "issue": 3104,
+        "title": "在已开会话中切换 UTF-8 和 GB18030",
+        "evidence": "[terminal/lib.rs#L235](../../crates/terminal/src/lib.rs#L235) 直接把字节交给 VTE，[config/lib.rs#L73](../../crates/config/src/lib.rs#L73) 无编码配置或动态解码器。"
+      },
+      {
+        "issue": 3566,
+        "title": "切换字符集需要快捷操作",
+        "evidence": "[config/lib.rs#L73](../../crates/config/src/lib.rs#L73) 无转码参数，[desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701) 也没有字符集切换键，改变终端型号不会切换文本编码。"
+      },
+      {
+        "issue": 3703,
+        "title": "关闭标签后中文输入法无法继续输入",
+        "evidence": "[native.rs#L113](../../apps/windterm/src/desktop/native.rs#L113) 处理文本和按键，未接收独立的输入法预编辑及提交事件。存在原生输入法支持缺口，未确认关闭标签是触发条件。"
+      }
+    ]
+  },
+  {
+    "theme": "终端仿真、控制序列与全屏应用显示",
+    "items": [
+      {
+        "issue": 181,
+        "title": "Vim NERDTree 中文显示错乱",
+        "evidence": "终端支持 Unicode 宽度和备用屏幕，但 Vim 插件组合未有专门回归，当前仍可能出现该类显示缺口。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 188,
+        "title": "出现 ESC]112 异常字符",
+        "evidence": "解析器只处理少数 OSC 标题序列，不实现 OSC 112，异常序列兼容性存在缺口。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 229,
+        "title": "出现 ESC]112 异常字符",
+        "evidence": "同 #188，OSC 112 不是当前解析器实现的序列。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 232,
+        "title": "Vim 出现未知字符",
+        "evidence": "VT 解析器覆盖备用屏幕、光标和宽字符，但该 Vim 插件组合没有互操作测试，存在兼容性缺口。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 311,
+        "title": "出现特殊字符",
+        "evidence": "未知控制序列没有完整终端型号兼容层，仍可能以异常字符暴露。（依据：`crates/terminal/src/parser.rs`、`crates/terminal/src/screen.rs` 与 `crates/terminal/tests/vt.rs`）"
+      },
+      {
+        "issue": 893,
+        "title": "Neovim 渲染错位",
+        "evidence": "终端虽处理字素和宽度，但只覆盖常用 VT 子集，没有 Neovim/nvim-tree 回归用例，复杂控制序列仍是兼容缺口。"
+      },
+      {
+        "issue": 931,
+        "title": "Lazydocker 中光标不突出且鼠标无法操作",
+        "evidence": "工作台绘制文本、选区与配对标记，未按终端光标位置绘制指示。鼠标拖动在本地处理，单会话模式另有转发。 [render.rs:379](../../apps/windterm/src/desktop/render.rs#L379)、[desktop.rs:500](../../apps/windterm/src/desktop.rs#L500)"
+      },
+      {
+        "issue": 946,
+        "title": "Vim 分屏后错位",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 956,
+        "title": "执行 cd 或 ls 后跳到其他页面",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 994,
+        "title": "TERM=linux 时 Vim 乱码",
+        "evidence": "终端类型只对 VT/xterm 做设备应答，`linux` 名称沿用通用解析器，未有 Linux 专属兼容实现，见 `crates/terminal/src/model.rs`。"
+      },
+      {
+        "issue": 998,
+        "title": "输出二进制文件后清屏仍显示异常字符",
+        "evidence": "切至 DEC 线条字符集后归位、清屏，再输入 q 仍显示横线。清屏只擦除内容，完整复位才恢复字符集。解析器没有单独隔离二进制输入的恢复流程。 [parser.rs:156](../../crates/terminal/src/parser.rs#L156)、[screen.rs:223](../../crates/terminal/src/screen.rs#L223) [批次 2](batch-2.md#L261)、[批次 4](batch-4.md#L75)"
+      },
+      {
+        "issue": 1039,
+        "title": "为交换机增加专用终端类型和长命令编辑适配",
+        "evidence": "可指定 TERM，但未知名称沿用通用终端行为，方向键也无按交换机厂商区分的处理。 [model.rs:16](../../crates/terminal/src/model.rs#L16)、[input.rs:52](../../apps/windterm/src/input.rs#L52)"
+      },
+      {
+        "issue": 1177,
+        "title": "tn3270/tn3270e 仿真",
+        "evidence": "协议枚举和终端型号没有 tn3270/tn3270e，见 `crates/protocol/src/endpoint.rs`、`crates/terminal/src/model.rs`。"
+      },
+      {
+        "issue": 1217,
+        "title": "cat 二进制文件导致显示异常",
+        "evidence": "终端将任意输入交给 VT 解析器，未提供二进制输出隔离模式，见 `crates/terminal/src/parser.rs`。"
+      },
+      {
+        "issue": 1883,
+        "title": "在终端内直接显示图片",
+        "evidence": "DCS 只识别特定状态查询，OSC 只取标题，没有图片解码和绘制路径。 [VT解析 L81](../../crates/terminal/src/parser.rs#L81) · [VT解析 L199](../../crates/terminal/src/parser.rs#L199)"
+      },
+      {
+        "issue": 1956,
+        "title": "旧版 OpenVMS 的终端型号与功能键兼容性",
+        "evidence": "F10 等采用通用功能键码，未按型号适配 OpenVMS。型号应答有差异，专用键行为及旧系统连接仍需实机确认。 [按键 L70](../../apps/windterm/src/input.rs#L70) · [型号 L41](../../crates/terminal/src/model.rs#L41)"
+      },
+      {
+        "issue": 2358,
+        "title": "输出二进制数据后显示异常",
+        "evidence": "字节直接进入 VT 解析器。实测字节流含 SGR 8 隐藏指令且没有复位时，换行后新文字仍不可见。原文件是否同因未知。 [terminal:231](../../crates/terminal/src/lib.rs#L231) [style:43](../../crates/terminal/src/style.rs#L43) [row:31](../../crates/terminal/src/row.rs#L31)"
+      },
+      {
+        "issue": 2781,
+        "title": "让单独的 LF 按 CRLF 显示",
+        "evidence": "实测默认模式下 LF 保留原列，启用终端换行模式后才归零列位置，配置里没有强制转换接收行尾的选项。 [parser.rs#L137](../../crates/terminal/src/parser.rs#L137-L143)、[config/lib.rs#L73](../../crates/config/src/lib.rs#L73-L78)"
+      },
+      {
+        "issue": 3115,
+        "title": "希望把不可见控制字符显示为符号",
+        "evidence": "[parser.rs#L121](../../crates/terminal/src/parser.rs#L121) 对未定义控制字节直接忽略。实测 0x01 无可见输出，缺少显示控制符选项。"
+      },
+      {
+        "issue": 3618,
+        "title": "切换终端型号后 OSC 66 内容仍不正常",
+        "evidence": "[parser.rs#L199](../../crates/terminal/src/parser.rs#L199) 忽略这类序列。本机回放时未出现原始转义文本，但序列内的可见字符也被丢弃，缺少按指定宽度显示文字的能力。"
+      },
+      {
+        "issue": 3642,
+        "title": "备用屏滚轮路由和清屏行为异常",
+        "evidence": "[terminal/lib.rs#L185](../../crates/terminal/src/lib.rs#L185) 已隔离主备屏，清屏回放正常。但 [desktop.rs#L529](../../apps/windterm/src/desktop.rs#L529) 工作台仍把滚轮用于本地回滚，不会交给请求鼠标输入的全屏应用。"
+      },
+      {
+        "issue": 3698,
+        "title": "herdr 多窗格切换与光标定位异常",
+        "evidence": "[desktop.rs#L488](../../apps/windterm/src/desktop.rs#L488) 工作台在本地消费鼠标，[desktop/render.rs#L379](../../apps/windterm/src/desktop/render.rs#L379) 未在窗格内容上绘制远端光标。存在交互缺口，未实测 herdr。"
+      }
+    ]
+  },
+  {
+    "theme": "tmux 与 GNU Screen 兼容性",
+    "items": [
+      {
+        "issue": 572,
+        "title": "tmux 中无法选择复制",
+        "evidence": "tmux 鼠标模式开启时输入层优先编码鼠标事件，没有“按选择复制”的覆盖开关。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 615,
+        "title": "tmux 中历史缓冲显示不正确",
+        "evidence": "tmux 仅通过 `crates/protocol/src/pty.rs` 启动独立 PTY，终端只保留本地 `TerminalOptions.scrollback`，没有读取或同步 tmux 自身历史缓冲的实现。"
+      },
+      {
+        "issue": 697,
+        "title": "无法使用 GNU Screen 4.00.03",
+        "evidence": "终端仅承诺常用 VT 子集，`docs/features.md` 也记录完整终端型号兼容性尚未逐项核对，老 Screen 控制序列缺少专门回归。"
+      },
+      {
+        "issue": 750,
+        "title": "使用 screen 导致 Vim 等界面异常",
+        "evidence": "终端只覆盖常用 VT 子集，旧 screen/Vim 组合没有专门兼容测试，属于当前 VT 兼容缺口。"
+      },
+      {
+        "issue": 847,
+        "title": "Screen 新窗口只能回看约一屏内容",
+        "evidence": "进入备用屏时回滚为零，局部滚动也不进主历史。可回看范围受可见行数限制，没有固定 50 行上限。 [terminal/lib.rs:185](../../crates/terminal/src/lib.rs#L185)、[screen.rs:163](../../crates/terminal/src/screen.rs#L163)"
+      },
+      {
+        "issue": 1008,
+        "title": "进入 tmux 后缺少命令折叠和历史",
+        "evidence": "大纲仅扫描当前屏幕的行，备用屏不留回滚，未读取 tmux 内各窗格的命令和历史。 [terminal/lib.rs:189](../../crates/terminal/src/lib.rs#L189)、[content.rs:49](../../crates/workbench/src/content.rs#L49)"
+      },
+      {
+        "issue": 1014,
+        "title": "screen 命令兼容性问题",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1048,
+        "title": "tmux 分屏后无法单独查看某个窗格历史",
+        "evidence": "tmux 作为一个 PTY 进程运行，工作台只收到合成画面，无法按内部窗格查询回滚记录。 [pty.rs:31](../../crates/protocol/src/pty.rs#L31)、[content.rs:197](../../crates/workbench/src/content.rs#L197)"
+      },
+      {
+        "issue": 1076,
+        "title": "tmux 无法复制选中的词",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2253,
+        "title": "tmux 开启鼠标模式后不能复制到系统剪贴板",
+        "evidence": "直连按鼠标模式捕获并转发事件，OSC 只处理标题，未实现 tmux 经终端写入系统剪贴板的通道。 [直连 L174](../../apps/windterm/src/live.rs#L174) · [直连 L209](../../apps/windterm/src/live.rs#L209) · [VT解析 L199](../../crates/terminal/src/parser.rs#L199)"
+      },
+      {
+        "issue": 2333,
+        "title": "自动调整尺寸后 GNU screen 画面错位",
+        "evidence": "缩窄时逐行裁剪当前屏和回滚。实测 9 个字符缩至 5 列再放宽，仅保留前 5 个，存在内容丢失风险，未实测 GNU screen。 [screen:109](../../crates/terminal/src/screen.rs#L109) [row:175](../../crates/terminal/src/row.rs#L175)"
+      },
+      {
+        "issue": 2839,
+        "title": "macOS 下 tmux 控制模式不可用",
+        "evidence": "内置方式只启动或附加命名会话，没有 -CC 控制通道及窗格映射。 [pty.rs#L31](../../crates/protocol/src/pty.rs#L31-L35)"
+      },
+      {
+        "issue": 2898,
+        "title": "tmux 内点击 WeeChat 时鼠标事件失效",
+        "evidence": "工作台将鼠标交给选择和界面命中处理，没有转发给 tmux。单会话直连模式才调用鼠标协议编码。 [desktop.rs#L488](../../apps/windterm/src/desktop.rs#L488-L549)、[live.rs#L207](../../apps/windterm/src/live.rs#L207-L211)"
+      },
+      {
+        "issue": 3072,
+        "title": "tmux 下无法把文件路径复制到终端",
+        "evidence": "[desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87) 的复制键执行文件传输，未定义将路径插入终端的动作，tmux 也没有此入口。"
+      },
+      {
+        "issue": 3714,
+        "title": "tmux 新建或删除会话后管理列表不刷新",
+        "evidence": "[pty.rs#L31](../../crates/protocol/src/pty.rs#L31) 仅执行创建或附加命名会话，没有控制模式的列表订阅、刷新或终止会话面板。"
+      }
+    ]
+  },
+  {
+    "theme": "清屏、滚动回看与输出性能",
+    "items": [
+      {
+        "issue": 362,
+        "title": "Shift+鼠标滚轮无法横向滚动",
+        "evidence": "crossterm/input 支持 ScrollLeft/ScrollRight，但桌面工作台只处理上下滚轮，存在横向滚动缺口。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 374,
+        "title": "大量内容滚动翻页慢",
+        "evidence": "TerminalView 支持按行滚动和 PageUp/PageDown，但没有可拖拽的历史滚动条。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 447,
+        "title": "清屏或滚动条无效",
+        "evidence": "没有本地清屏动作，Ctrl+L 只作为控制字节发给远端，滚动由 TerminalView 状态维护。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 628,
+        "title": "tail -f 时 Ctrl+L 无法清屏",
+        "evidence": "两批均指出 tail -f 运行时无法用 Ctrl+L 清屏，但对按键去向的记载不同。[批次 1](batch-1.md#L287)认为控制键仍发给当前命令，[批次 3](batch-3.md#L18)则指出工作台在 `apps/windterm/src/desktop.rs` 中拦截了该键。"
+      },
+      {
+        "issue": 797,
+        "title": "一键清除屏幕及历史以免干扰搜索",
+        "evidence": "搜索遍历整个保留区。终端能识别擦除指令，工作台却没有同时清空视口和回滚的操作。 [config/workbench.rs:9](../../crates/config/src/workbench.rs#L9)、[content.rs:22](../../crates/workbench/src/content.rs#L22)"
+      },
+      {
+        "issue": 809,
+        "title": "macOS 右键清屏不可用",
+        "evidence": "右键只可能触发粘贴，动作表也无清屏项。这里缺少该操作入口。 [desktop.rs:490](../../apps/windterm/src/desktop.rs#L490)、[config/workbench.rs:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 1006,
+        "title": "全部清除操作很慢",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1017,
+        "title": "Ctrl+L 无法清屏且输入时没有自动提示",
+        "evidence": "实测 Ctrl+L 触发了工作台操作，Shell 收不到清屏键。本地候选需按 Tab 触发，未自动弹出。 [desktop.rs:707](../../apps/windterm/src/desktop.rs#L707)、[editor.rs:149](../../apps/windterm/src/desktop/editor.rs#L149)"
+      },
+      {
+        "issue": 1094,
+        "title": "反复按 Ctrl+L 无法稳定清屏",
+        "evidence": "实测连续按两次 Ctrl+L 会切换工作台状态，不能用于反复清屏。未出现原帖所说的换行替代。 [desktop.rs:373](../../apps/windterm/src/desktop.rs#L373)、[desktop.rs:707](../../apps/windterm/src/desktop.rs#L707)"
+      },
+      {
+        "issue": 1156,
+        "title": "清除终端信息和隐藏时间戳行号",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1164,
+        "title": "右键清屏操作灰色",
+        "evidence": "工作台没有对应的清屏/清除右键动作，终端清除依赖远端控制序列，见 `crates/terminal/src/parser.rs`。"
+      },
+      {
+        "issue": 2018,
+        "title": "大量输出时卡顿、搜索高亮错位及关闭颜色需求",
+        "evidence": "有主题和固定快捷键，但缺独立的全局禁色及通用改键选项。卡顿、输入挂起和错位未复现。 [主题 L119](../../crates/config/src/theme.rs#L119) · [工作台 L701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 2324,
+        "title": "服务器重启后保留原屏幕内容",
+        "evidence": "断开时保留末屏，重新连接成功后会创建全新终端，旧回滚不会接入新终端。 [session:318](../../crates/session/src/lib.rs#L318) [session:266](../../crates/session/src/lib.rs#L266) [测试/sessions:5](../../crates/session/tests/sessions.rs#L5)"
+      },
+      {
+        "issue": 2533,
+        "title": "实时查看超大日志时希望关闭耗时特性",
+        "evidence": "可隐藏部分界面并限制回滚，原生窗口仍遍历网格绘制。没有一键精简渲染模式，百万行解析基准不代表界面帧率。 [native:225](../../apps/windterm/src/desktop/native.rs#L225) [desktop:637](../../apps/windterm/src/desktop.rs#L637) [features:87](../../docs/features.md#L87)"
+      },
+      {
+        "issue": 2605,
+        "title": "Windows 命令显示、时间和重开后回滚问题",
+        "evidence": "已确认布局快照不保存回滚，重开时重建终端。另两项主要依赖截图，行时间只按 UTC 显示。 [restore:18](../../crates/workbench/tests/restore.rs#L18) [session:253](../../crates/session/src/lib.rs#L253) [content:73](../../crates/workbench/src/content.rs#L73)"
+      },
+      {
+        "issue": 2673,
+        "title": "Ctrl+L 无法清屏",
+        "evidence": "工作台把 Ctrl+L 固定映射到遮屏，按键在转发给 Shell 之前即被消费。 [desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701-L712)、[desktop.rs#L628](../../apps/windterm/src/desktop.rs#L628-L631)"
+      },
+      {
+        "issue": 2843,
+        "title": "退出 Vim 后希望在回滚中保留文件内容",
+        "evidence": "主辅屏及历史相互隔离，补测进入备用屏写入字符再退出，主屏不含该字符，未提供将备用屏内容追加到回滚的选项。 [terminal/lib.rs#L185](../../crates/terminal/src/lib.rs#L185-L196)、[vt.rs#L184](../../crates/terminal/tests/vt.rs#L184)"
+      },
+      {
+        "issue": 3173,
+        "title": "滚动条缺少逐行上下箭头",
+        "evidence": "[desktop.rs#L529](../../apps/windterm/src/desktop.rs#L529) 滚轮按三行移动，另有翻页键，未绘制可点击的逐行箭头。"
+      },
+      {
+        "issue": 3724,
+        "title": "希望提供水平滚动快捷键",
+        "evidence": "[workbench/content.rs#L178](../../crates/workbench/src/content.rs#L178) 只按行改变视口，[desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701) 没有横向移动动作。关闭换行也不会创建水平滚动缓冲区。"
+      },
+      {
+        "issue": 3728,
+        "title": "CLI 单次输出过长后无法回看开头",
+        "evidence": "[terminal/lib.rs#L31](../../crates/terminal/src/lib.rs#L31) 主屏默认只保留 2000 行，[terminal/lib.rs#L189](../../crates/terminal/src/lib.rs#L189) 备用屏不保留历史。超出容量的旧行无法回看。"
+      }
+    ]
+  },
+  {
+    "theme": "鼠标操作与文本选择",
+    "items": [
+      {
+        "issue": 239,
+        "title": "鼠标点击移动终端光标",
+        "evidence": "鼠标事件只在远端开启鼠标跟踪时编码发送，没有 Ctrl+点击把本地光标移动到远端命令行的功能。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 250,
+        "title": "矩形块选区",
+        "evidence": "选择状态只保存起止行列并按行生成文本，没有 Alt+拖动的矩形选择模式。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 252,
+        "title": "双击选择范围过大",
+        "evidence": "鼠标处理只区分按下、拖动和抬起，没有双击词选择算法。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 972,
+        "title": "macOS 鼠标滚轮方向相反",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1055,
+        "title": "Vim 鼠标滚动行数难以控制",
+        "evidence": "工作台固定一次滚三行本地内容，不转发给 Vim 处理，也没有行数配置。单会话模式则可转发滚轮事件。 [desktop.rs:529](../../apps/windterm/src/desktop.rs#L529)、[input.rs:123](../../apps/windterm/src/input.rs#L123)"
+      },
+      {
+        "issue": 1158,
+        "title": "Ctrl+左键直接打开链接",
+        "evidence": "工作台没有链接检测或 Ctrl+点击打开 URL 的 hotspot，见 `apps/windterm/src/desktop/render.rs`。"
+      },
+      {
+        "issue": 1915,
+        "title": "双击选中完整 IP 地址",
+        "evidence": "选区按起止格计算，未识别双击次数，也没有按地址边界扩展选区。 [工作台 L500](../../apps/windterm/src/desktop.rs#L500) · [交互 L161](../../apps/windterm/src/desktop/interaction.rs#L161)"
+      },
+      {
+        "issue": 2232,
+        "title": "鼠标点击不能操作终端程序控件",
+        "evidence": "工作台把点击用于本地选择与热点，未转发给终端应用。直连模式另有按终端模式编码的鼠标路径。 [工作台 L488](../../apps/windterm/src/desktop.rs#L488) · [直连 L207](../../apps/windterm/src/live.rs#L207)"
+      },
+      {
+        "issue": 2441,
+        "title": "htop 无法用鼠标滚动进程列表",
+        "evidence": "工作台将滚轮用于本地回滚，备用屏没有历史，事件不会传给 htop。单会话入口支持鼠标协议，未确认键盘和列表空白问题。 [desktop:529](../../apps/windterm/src/desktop.rs#L529) [terminal:185](../../crates/terminal/src/lib.rs#L185) [应用/live:209](../../apps/windterm/src/live.rs#L209)"
+      },
+      {
+        "issue": 2510,
+        "title": "htop 或 top 中点击指标区域无效",
+        "evidence": "工作台把左键用于选区及控件命中，未转交应用鼠标事件。单会话模式才调用鼠标协议编码。 [desktop:505](../../apps/windterm/src/desktop.rs#L505) [应用/live:209](../../apps/windterm/src/live.rs#L209)"
+      },
+      {
+        "issue": 3128,
+        "title": "长行拖选无法自动横滚或用 Shift+End 扩选",
+        "evidence": "[interaction.rs#L179](../../apps/windterm/src/desktop/interaction.rs#L179) 只取可见行的单元格，[input.rs#L52](../../apps/windterm/src/input.rs#L52) 把修饰后的 End 编给应用，未扩展选区。"
+      },
+      {
+        "issue": 3590,
+        "title": "双击或三击拖动后不能按词或整行扩选",
+        "evidence": "[interaction.rs#L161](../../apps/windterm/src/desktop/interaction.rs#L161) 仅记录锚点和结束单元格，没有多击次数或按词、行扩展的选择模式。"
+      }
+    ]
+  },
+  {
+    "theme": "复制、粘贴与系统剪贴板",
+    "items": [
+      {
+        "issue": 316,
+        "title": "增强粘贴窗口",
+        "evidence": "粘贴对话框只预览、发送或取消，没有换行替换/文本处理选项。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 332,
+        "title": "支持 Windows 剪贴板历史",
+        "evidence": "剪贴板只维护工作台内部副本并可选右/中键粘贴，没有 Windows Clipboard History API。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 406,
+        "title": "右键复制后无法粘贴到外部",
+        "evidence": "复制结果只写入内部 `clipboard` 字段，未调用系统剪贴板写入 API。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 924,
+        "title": "直接粘贴选区且不改动剪贴板",
+        "evidence": "选区与内部剪贴板分开保存，鼠标粘贴只读取剪贴板。右键和中键设置均未提供直接发送选区且保留剪贴板内容的操作。 [interaction.rs:203](../../apps/windterm/src/desktop/interaction.rs#L203)、[desktop.rs:490](../../apps/windterm/src/desktop.rs#L490) [批次 2](batch-2.md#L192)、[批次 4](batch-4.md#L11)"
+      },
+      {
+        "issue": 1101,
+        "title": "选中复制仅在应用内有效，外部粘贴不到",
+        "evidence": "选区先复制到工作台内部。只有原生窗口消费待复制标记并写系统剪贴板，终端工作台未做这一步。 [interaction.rs:215](../../apps/windterm/src/desktop/interaction.rs#L215)、[native.rs:201](../../apps/windterm/src/desktop/native.rs#L201)"
+      },
+      {
+        "issue": 1153,
+        "title": "全选复制只复制可视区域",
+        "evidence": "选择模型按可见行生成文本，没有独立的“复制完整输出/全选历史”动作，见 `apps/windterm/src/desktop/interaction.rs`。"
+      },
+      {
+        "issue": 2023,
+        "title": "复制被自动折行的长文本时多出换行",
+        "evidence": "选区拼接按屏幕行插入换行，没有区分软折行和源文本中的换行。 [交互 L192](../../apps/windterm/src/desktop/interaction.rs#L192)"
+      },
+      {
+        "issue": 2093,
+        "title": "Debian 下自动复制选区不能写入系统剪贴板",
+        "evidence": "终端工作台只更新内部副本，只有原生窗口处理待复制标记并写系统剪贴板。未认定是 Debian 特有问题。 [交互 L215](../../apps/windterm/src/desktop/interaction.rs#L215) · [工作台 L78](../../apps/windterm/src/desktop.rs#L78) · [原生窗口 L201](../../apps/windterm/src/desktop/native.rs#L201)"
+      },
+      {
+        "issue": 2121,
+        "title": "Arch Linux 选中文字后系统剪贴板没有更新",
+        "evidence": "开启选中复制只会先置待复制标记，终端工作台没有系统写入步骤。原生窗口另有系统复制路径。 [交互 L204](../../apps/windterm/src/desktop/interaction.rs#L204) · [交互 L215](../../apps/windterm/src/desktop/interaction.rs#L215) · [原生窗口 L201](../../apps/windterm/src/desktop/native.rs#L201)"
+      },
+      {
+        "issue": 2272,
+        "title": "大段文本无法粘贴到本地终端",
+        "evidence": "终端工作台实测粘贴 1 MiB 加 1 字节被明确拒绝。512 KiB 的 PTY 回写测试通过，未复现原帖的系统写入报错。 [dialog:62](../../apps/windterm/src/desktop/dialog.rs#L62) [desktop:482](../../apps/windterm/src/desktop.rs#L482) [channels:197](../../crates/protocol/tests/channels.rs#L197)"
+      },
+      {
+        "issue": 2355,
+        "title": "复制多行时额外插入换行",
+        "evidence": "选区按可见行拼接，在非空前文后添加 LF，未区分软折行和显式换行。未发现无条件追加末尾 LF。 [interaction:191](../../apps/windterm/src/desktop/interaction.rs#L191)"
+      },
+      {
+        "issue": 2437,
+        "title": "选中复制无法写入宿主系统剪贴板",
+        "evidence": "终端工作台只写内部副本。原生窗口另有 `ctx.copy_text`，因此该限制仅适用于终端工作台。 [interaction:215](../../apps/windterm/src/desktop/interaction.rs#L215) [desktop:85](../../apps/windterm/src/desktop.rs#L85) [native:201](../../apps/windterm/src/desktop/native.rs#L201)"
+      },
+      {
+        "issue": 2523,
+        "title": "Linux 下选中复制到系统剪贴板不生效",
+        "evidence": "启用选中复制可写内部缓存。`--gui` 事件循环未向系统同步，只有原生窗口提交系统复制请求。未实测 Xfce。 [interaction:215](../../apps/windterm/src/desktop/interaction.rs#L215) [desktop:85](../../apps/windterm/src/desktop.rs#L85) [native:201](../../apps/windterm/src/desktop/native.rs#L201)"
+      },
+      {
+        "issue": 2632,
+        "title": "在 Midnight Commander 中选中后没有复制到系统",
+        "evidence": "工作台允许拖选，但终端工作台只写内部副本，原生窗口才同步系统剪贴板。单会话模式还可能将鼠标事件交给应用。 [interaction:203](../../apps/windterm/src/desktop/interaction.rs#L203) [native:201](../../apps/windterm/src/desktop/native.rs#L201) [应用/live:209](../../apps/windterm/src/live.rs#L209)"
+      },
+      {
+        "issue": 2717,
+        "title": "Linux 选中复制的文本无法在外部应用粘贴",
+        "evidence": "终端工作台只保留内部副本，只有原生窗口将待复制文本交给系统剪贴板。 [interaction.rs#L215](../../apps/windterm/src/desktop/interaction.rs#L215-L221)、[native.rs#L201](../../apps/windterm/src/desktop/native.rs#L201-L204)"
+      },
+      {
+        "issue": 2819,
+        "title": "中键粘贴当前选区并用 Shift 右键唤出菜单",
+        "evidence": "中键可粘贴内部副本，但不直接取当前选区，也没有 Shift 加右键的菜单分支。 [desktop.rs#L488](../../apps/windterm/src/desktop.rs#L488-L499)、[interaction.rs#L203](../../apps/windterm/src/desktop/interaction.rs#L203-L219)"
+      },
+      {
+        "issue": 2886,
+        "title": "PowerShell 软换行被复制成多行",
+        "evidence": "选区按屏幕物理行拼接，在已有内容后追加换行，未区分自动折行。实测 59 列中选择 61 个连续字符，复制结果在第 59 个字符后多出换行。 [interaction.rs#L191](../../apps/windterm/src/desktop/interaction.rs#L191-L202)"
+      },
+      {
+        "issue": 3126,
+        "title": "Linux 选中文本只能在应用内粘贴",
+        "evidence": "[interaction.rs#L215](../../apps/windterm/src/desktop/interaction.rs#L215) 先更新内部副本，只有 [native.rs#L201](../../apps/windterm/src/desktop/native.rs#L201) 把副本送往系统剪贴板。终端工作台缺此步骤。"
+      },
+      {
+        "issue": 3586,
+        "title": "复制输出的制表符时变成空格",
+        "evidence": "[parser.rs#L30](../../crates/terminal/src/parser.rs#L30) 制表只移动光标，[interaction.rs#L197](../../apps/windterm/src/desktop/interaction.rs#L197) 复制网格单元。实测 A 与 B 间的一个制表符变成七个空格。"
+      },
+      {
+        "issue": 3628,
+        "title": "无法关闭多行粘贴确认框",
+        "evidence": "[desktop.rs#L476](../../apps/windterm/src/desktop.rs#L476) 常规工作台粘贴总是进入预览，[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 无跳过确认的配置。单会话输入另行处理。"
+      }
+    ]
+  },
+  {
+    "theme": "快捷键自定义与按键冲突",
+    "items": [
+      {
+        "issue": 180,
+        "title": "为快速命令添加自定义快捷键",
+        "evidence": "QuickBar 只绑定 F1–F12 操作，静态 snippets 没有逐条自定义快捷键。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 267,
+        "title": "支持自定义快捷键",
+        "evidence": "快捷键分派写死在 `desktop.rs`/`input.rs`，配置没有 keymap 字段。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 403,
+        "title": "自定义键盘快捷键",
+        "evidence": "没有可配置 keymap，快捷键分派在代码中固定。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 709,
+        "title": "Ctrl+S 使终端冻结",
+        "evidence": "`apps/windterm/src/desktop.rs` 将 Ctrl+S 绑定为 Split，不能作为远端终端的原始 Ctrl+S，存在快捷键冲突。"
+      },
+      {
+        "issue": 953,
+        "title": "给自定义快捷命令绑定组合键",
+        "evidence": "功能键按快捷栏顺序映射已有动作，不支持给任意命令文本绑定 Ctrl 加功能键。 [desktop.rs:705](../../apps/windterm/src/desktop.rs#L705)、[config/workbench.rs:44](../../crates/config/src/workbench.rs#L44)"
+      },
+      {
+        "issue": 1028,
+        "title": "自定义快捷键、选中复制及 Mac 修饰键",
+        "evidence": "选中复制可配置，快捷组合多数写死，Command 与 Ctrl 共用映射，不能按需求自由互换快捷键。 [desktop.rs:701](../../apps/windterm/src/desktop.rs#L701)、[native.rs:69](../../apps/windterm/src/desktop/native.rs#L69)"
+      },
+      {
+        "issue": 1191,
+        "title": "快捷指令无法绑定热键",
+        "evidence": "快捷栏仅支持 F1–F12 顺序绑定，快捷指令没有独立热键字段，见 `crates/config/src/workbench.rs`。"
+      },
+      {
+        "issue": 1200,
+        "title": "自定义快捷键绑定",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1886,
+        "title": "macOS 自定义组合键和分屏快捷键不生效",
+        "evidence": "分屏固定为 Ctrl+S 或 Alt+S，查找为 Ctrl+F。快捷栏只重排功能键，无法加载所述自定义键表。 [工作台 L701](../../apps/windterm/src/desktop.rs#L701) · [工作台设置 L44](../../crates/config/src/workbench.rs#L44)"
+      },
+      {
+        "issue": 1972,
+        "title": "自定义复制粘贴等快捷键",
+        "evidence": "可配置鼠标粘贴和快捷栏顺序，通用组合键仍由代码固定匹配。 [工作台设置 L44](../../crates/config/src/workbench.rs#L44) · [工作台 L701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 2161,
+        "title": "macOS 上 Insert 和 Delete 组合键不能复制粘贴",
+        "evidence": "原生支持系统复制和粘贴事件，但未将 Ctrl+Insert、Shift+Delete、Shift+Insert 绑定为剪贴板动作。 [原生窗口 L113](../../apps/windterm/src/desktop/native.rs#L113) · [按键 L70](../../apps/windterm/src/input.rs#L70) · [工作台 L701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 2305,
+        "title": "为清除全部内容绑定快捷键",
+        "evidence": "解析器能清屏和清回滚，但快捷动作枚举及键表都没有清除全部操作。 [配置/workbench:9](../../crates/config/src/workbench.rs#L9) [desktop:701](../../apps/windterm/src/desktop.rs#L701) [screen:225](../../crates/terminal/src/screen.rs#L225)"
+      },
+      {
+        "issue": 2349,
+        "title": "Ctrl+Shift+F 不能调出搜索",
+        "evidence": "快捷键按修饰键精确匹配，当前只绑定 Ctrl+F，带 Shift 不会命中。 [desktop:701](../../apps/windterm/src/desktop.rs#L701)"
+      },
+      {
+        "issue": 2464,
+        "title": "把 Ctrl+W 重映射到 Alt+Backspace",
+        "evidence": "工作台固定把 Ctrl+W 用作关闭标签，Alt+Backspace 仍发 DEL，配置中无任意按键重映射。 [desktop:713](../../apps/windterm/src/desktop.rs#L713) [input:49](../../apps/windterm/src/input.rs#L49) [配置/workbench:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2561,
+        "title": "想复制时 Ctrl+C 却发给了终端",
+        "evidence": "原生窗口收到复制事件且已有选区时会复制，普通按键路径仍把 Ctrl+C 编为中断字符，终端工作台没有选区优先分支。 [native:116](../../apps/windterm/src/desktop/native.rs#L116) [desktop:411](../../apps/windterm/src/desktop.rs#L411) [input:33](../../apps/windterm/src/input.rs#L33)"
+      },
+      {
+        "issue": 2586,
+        "title": "Windows 上单次按键复制，多次按键再中断",
+        "evidence": "原生支持复制与粘贴事件，但没有按次数或时间窗口区分 Ctrl+C 的逻辑。 [native:116](../../apps/windterm/src/desktop/native.rs#L116) [input:33](../../apps/windterm/src/input.rs#L33)"
+      },
+      {
+        "issue": 2804,
+        "title": "需要断开和重连会话的快捷键",
+        "evidence": "重连动作可安排到功能键，缺少单独断开并保留当前标签的快捷动作。 [desktop.rs#L650](../../apps/windterm/src/desktop.rs#L650-L655)、[desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701-L716)"
+      },
+      {
+        "issue": 2829,
+        "title": "远端 Bash 或 Vim 收不到 Ctrl+L",
+        "evidence": "工作台先执行遮屏动作，不会继续向远端派发该组合键。 [desktop.rs#L411](../../apps/windterm/src/desktop.rs#L411-L413)、[desktop.rs#L706](../../apps/windterm/src/desktop.rs#L706-L708)"
+      },
+      {
+        "issue": 2864,
+        "title": "无法单独禁用与 Neovim 冲突的快捷键",
+        "evidence": "固定组合键不支持逐项解绑或按应用让行。可调整的是快捷栏动作。 [desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701-L716)、[workbench.rs#L43](../../crates/config/src/workbench.rs#L43-L55)"
+      },
+      {
+        "issue": 2882,
+        "title": "自定义全局组合键无法绑定复制会话动作",
+        "evidence": "快捷键匹配固定，快捷动作也没有复制 SSH 通道这一项，不能导入原帖的组合键映射。 [desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701-L716)、[workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L41)"
+      },
+      {
+        "issue": 3004,
+        "title": "无法彻底解除 Ctrl+L 与 Vim 的冲突",
+        "evidence": "工作台固定占用此键执行遮屏，不能通过配置解除并让 Vim 直接接收。 [desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701-L716)、[workbench.rs#L43](../../crates/config/src/workbench.rs#L43-L55)"
+      },
+      {
+        "issue": 3053,
+        "title": "工作台截获远端 Bash 快捷键",
+        "evidence": "[desktop.rs#L411](../../apps/windterm/src/desktop.rs#L411) 在分发前处理 Ctrl+W、Ctrl+L 等固定键。原例 Alt+D 不在拦截表，会按 [input.rs#L28](../../apps/windterm/src/input.rs#L28) 加 ESC 前缀。"
+      },
+      {
+        "issue": 3079,
+        "title": "允许配置左右切换标签的快捷键",
+        "evidence": "[desktop.rs#L597](../../apps/windterm/src/desktop.rs#L597) 只循环到下一项，[desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701) 已有 Ctrl+Tab，但缺上一项及任意组合键重绑。"
+      },
+      {
+        "issue": 3100,
+        "title": "需要跳到文件地址栏等面板快捷键",
+        "evidence": "[desktop.rs#L710](../../apps/windterm/src/desktop.rs#L710) 有文件面板快捷键，但 [desktop/explorer.rs#L87](../../apps/windterm/src/desktop/explorer.rs#L87) 无可聚焦地址栏，也不能一键复制当前路径。"
+      },
+      {
+        "issue": 3540,
+        "title": "复制粘贴等快捷键不能自定义",
+        "evidence": "[desktop.rs#L701](../../apps/windterm/src/desktop.rs#L701) 固定工作台组合键，[native.rs#L116](../../apps/windterm/src/desktop/native.rs#L116) 处理系统复制粘贴事件，未暴露按键映射编辑器。"
+      },
+      {
+        "issue": 3716,
+        "title": "Ctrl+W 会关闭标签且不能改绑",
+        "evidence": "[desktop.rs#L411](../../apps/windterm/src/desktop.rs#L411) 在文件面板处理前先匹配快捷键，[desktop.rs#L713](../../apps/windterm/src/desktop.rs#L713) 固定映射关闭标签。仅剩最后一个标签时有保护。"
+      }
+    ]
+  },
+  {
+    "theme": "键盘输入、按键映射与行编辑",
+    "items": [
+      {
+        "issue": 279,
+        "title": "小键盘 Enter 与运算键失效",
+        "evidence": "`input.rs` 没有小键盘专用 Enter/运算键映射，只有通用 Enter 和字符事件。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 286,
+        "title": "Emacs 小键盘快捷键无效",
+        "evidence": "同 #279，终端输入层未覆盖小键盘运算键事件。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 313,
+        "title": "支持 Bash Alt+Backspace 与 Alt+D",
+        "evidence": "Backspace 分支忽略 Alt 修饰，无法编码 Bash 的 Alt+Backspace/Alt+D 语义。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 585,
+        "title": "cmd.exe 面板快捷键",
+        "evidence": "本地编辑器支持基础移动/删除，但没有 Ctrl+A/E/W/R 等 cmd.exe 历史快捷键。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 818,
+        "title": "macOS Option 组合输入特殊符号",
+        "evidence": "Option 按 Alt 处理，组合按键分支会前置 ESC，缺少让 Option 专用于字符输入的开关。具体符号能否输入仍取决于键盘布局。 [native.rs:69](../../apps/windterm/src/desktop/native.rs#L69)、[input.rs:30](../../apps/windterm/src/input.rs#L30)"
+      },
+      {
+        "issue": 844,
+        "title": "Ctrl+Backspace 与普通退格相同",
+        "evidence": "组合键保留了修饰信息，但退格编码无条件返回 127，不能区分按词删除和单字符删除。 [input.rs:49](../../apps/windterm/src/input.rs#L49)、[native.rs:80](../../apps/windterm/src/desktop/native.rs#L80)"
+      },
+      {
+        "issue": 868,
+        "title": "各会话分别指定回车发送 CRLF",
+        "evidence": "直接输入按 Telnet 或换行模式决定，编辑器可临时切换行尾，但不能把回车规则保存到单个会话。 [input.rs:45](../../apps/windterm/src/input.rs#L45)、[editor.rs:150](../../apps/windterm/src/desktop/editor.rs#L150)"
+      },
+      {
+        "issue": 1194,
+        "title": "非英语键盘问题",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1211,
+        "title": "输入 configure 参数后卡死",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2122,
+        "title": "退格键希望发送 Ctrl+H",
+        "evidence": "退格固定发 127，配置没有改用 8 的会话选项。 [按键 L49](../../apps/windterm/src/input.rs#L49) · [工作台设置 L43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2290,
+        "title": "Alt+Backspace 无法向后删除整词",
+        "evidence": "实测该组合与普通退格均只发送 DEL。Backspace 分支丢弃 Alt 修饰，没有发送词删除序列。 [input:49](../../apps/windterm/src/input.rs#L49)"
+      },
+      {
+        "issue": 2423,
+        "title": "macOS 的 Option 加左右键不能按词移动",
+        "evidence": "Alt+左实测编码为 `CSI 1;3D`，右键同理。未提供按词移动映射，本地编辑也只移动一个字素。 [input:52](../../apps/windterm/src/input.rs#L52) [editor:137](../../apps/windterm/src/desktop/editor.rs#L137)"
+      },
+      {
+        "issue": 2531,
+        "title": "Vim 中 AltGr 组合键产生异常字符",
+        "evidence": "按 Ctrl+Alt 上报时会同时走 ESC 前缀和控制字符转换，实测 Ctrl+Alt+8 为 ESC、DEL。实际键盘若仅上报文本则不走此分支。 [native:89](../../apps/windterm/src/desktop/native.rs#L89) [input:28](../../apps/windterm/src/input.rs#L28)"
+      },
+      {
+        "issue": 2579,
+        "title": "左 Alt 组合键未传到远端",
+        "evidence": "普通字符保留 Alt 前缀，但实测 Alt+Enter 按普通回车编码为 13，丢失了原帖需要的修饰键。 [input:28](../../apps/windterm/src/input.rs#L28) [input:45](../../apps/windterm/src/input.rs#L45)"
+      },
+      {
+        "issue": 2588,
+        "title": "部分路由器上退格无法删除",
+        "evidence": "Backspace 固定发 DEL，Delete 使用另一固定序列，没有按设备改发 BS 的配置。是否匹配原设备尚未实测。 [input:49](../../apps/windterm/src/input.rs#L49) [input:70](../../apps/windterm/src/input.rs#L70) [config:104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2624,
+        "title": "清屏后旧内容重现，Vim 显示和组合键异常",
+        "evidence": "本地清屏后再写字符未恢复旧内容，Vim 也进入了备用屏。但 Ctrl+Alt 产生控制字节的路径确实存在，会影响特殊字符输入。 [screen:225](../../crates/terminal/src/screen.rs#L225) [terminal:185](../../crates/terminal/src/lib.rs#L185) [input:33](../../apps/windterm/src/input.rs#L33)"
+      }
+    ]
+  },
+  {
+    "theme": "命令历史、大纲与输出折叠",
+    "items": [
+      {
+        "issue": 219,
+        "title": "双击括号折叠",
+        "evidence": "已有括号匹配与区段折叠 API，但没有鼠标双击括号触发折叠的交互。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 384,
+        "title": "大段命令行无法被大纲识别",
+        "evidence": "大纲按物理行和提示符启发式分段，长命令换行后的语义命令识别仍缺失。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 385,
+        "title": "自定义 PS1 命令无法被大纲识别",
+        "evidence": "大纲只识别常见 `$`/`#`/`PS` 提示符，未解析自定义 PS1 控制序列。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 467,
+        "title": "cat 文件时 # 被识别为新区段",
+        "evidence": "`outline()` 把所有以 `#` 开头的行当作区段起点，cat 内容会触发折叠，属于当前实现可复现缺陷。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 897,
+        "title": "历史命令中混入执行结果",
+        "evidence": "候选从最近 512 行屏幕文本取词，输出也会入选。大纲只是按行特征推断，没有只收录输入的命令历史。 [editor.rs:77](../../apps/windterm/src/desktop/editor.rs#L77)、[content.rs:49](../../crates/workbench/src/content.rs#L49)"
+      },
+      {
+        "issue": 941,
+        "title": "zsh 下没有单独的历史命令记录",
+        "evidence": "从提示符推测大纲、从屏幕抽词都不等于记录已执行命令，没有 zsh 专用历史采集。 [content.rs:49](../../crates/workbench/src/content.rs#L49)、[editor.rs:77](../../apps/windterm/src/desktop/editor.rs#L77)"
+      },
+      {
+        "issue": 949,
+        "title": "历史发送长度被截断",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 991,
+        "title": "合并连续重复的历史命令",
+        "evidence": "候选集合只对词去重，大纲按屏幕行划分段落，均未提供按整条历史命令合并相邻记录的功能。 [editor.rs:72](../../apps/windterm/src/desktop/editor.rs#L72)、[content.rs:49](../../crates/workbench/src/content.rs#L49)"
+      },
+      {
+        "issue": 1095,
+        "title": "从输出末尾向上折叠等多项改进",
+        "evidence": "折叠以段首为锚点，没有段尾向上折叠或系统监控。Ctrl+Tab 已支持，Vim 分屏另见 #946。 [content.rs:120](../../crates/workbench/src/content.rs#L120)、[desktop.rs:714](../../apps/windterm/src/desktop.rs#L714)"
+      },
+      {
+        "issue": 1167,
+        "title": "历史命令、折叠和联想不显示",
+        "evidence": "本地编辑器只从最近 512 行取补全词，没有持久 Shell 历史数据库，见 `apps/windterm/src/desktop/editor.rs`。"
+      },
+      {
+        "issue": 1902,
+        "title": "删除单条误输的命令历史",
+        "evidence": "补全临时汇集片段和近 512 行中的词，没有持久命令列表或删除指定记录的操作。 [编辑器 L70](../../apps/windterm/src/desktop/editor.rs#L70) · [编辑器 L95](../../apps/windterm/src/desktop/editor.rs#L95)"
+      },
+      {
+        "issue": 2203,
+        "title": "历史命令只保留执行成功的记录",
+        "evidence": "补全根据可见词取候选，通道只接收流及进程退出事件，未记录每条命令的成功状态。 [编辑器 L70](../../apps/windterm/src/desktop/editor.rs#L70) · [会话 L296](../../crates/session/src/lib.rs#L296)"
+      },
+      {
+        "issue": 2400,
+        "title": "历史命令列表不显示",
+        "evidence": "补全从配置和屏幕文本提取词项，没有独立的已执行命令列表或显示开关。 [editor:70](../../apps/windterm/src/desktop/editor.rs#L70) [配置/workbench:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2417,
+        "title": "重启时重新加载历史命令",
+        "evidence": "会话启动新建终端，布局文件只含标签和窗格，编辑器没有导入已执行命令的步骤。 [session:253](../../crates/session/src/lib.rs#L253) [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18) [editor:70](../../apps/windterm/src/desktop/editor.rs#L70)"
+      },
+      {
+        "issue": 2511,
+        "title": "命令历史和自动同步终端目录间歇失效",
+        "evidence": "补全候选来自最近屏幕行，没有持久命令历史。文件目录也不跟随 Shell 的切换。两项能力均未完整提供。 [editor:70](../../apps/windterm/src/desktop/editor.rs#L70) [explorer:224](../../crates/workbench/src/explorer.rs#L224)"
+      },
+      {
+        "issue": 2590,
+        "title": "按最小和最大长度筛选历史命令",
+        "evidence": "补全限制候选词长度和扫描行数，不记录独立的命令历史，也没有按命令长度筛选的设置。 [editor:77](../../apps/windterm/src/desktop/editor.rs#L77) [配置/workbench:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2690,
+        "title": "显示并永久保存历史命令",
+        "evidence": "补全候选来自片段和近期屏幕文本，布局快照不保存命令历史，也没有独立历史窗口。 [editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70-L94)、[persistence.rs#L18](../../crates/workbench/src/layout/persistence.rs#L18-L32)"
+      },
+      {
+        "issue": 2720,
+        "title": "历史记录过滤执行失败的命令",
+        "evidence": "候选从屏幕文本提取，通道只报告整个进程结束，未记录每条命令的退出状态。 [editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70-L94)、[session/lib.rs#L296](../../crates/session/src/lib.rs#L296-L315)"
+      },
+      {
+        "issue": 2850,
+        "title": "SSH 会话中缺少命令历史和折叠",
+        "evidence": "折叠对所有协议开放，但按行特征划分区段，没有可回查的逐条命令历史面板。 [content.rs#L49](../../crates/workbench/src/content.rs#L49-L70)、[desktop.rs#L685](../../apps/windterm/src/desktop.rs#L685-L691)"
+      },
+      {
+        "issue": 3127,
+        "title": "运行中删除一条或多条命令历史",
+        "evidence": "[editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70) 从最近 512 行及配置片段生成候选，无独立历史条目及选择删除操作。"
+      },
+      {
+        "issue": 3567,
+        "title": "大纲缺失已输入的命令历史",
+        "evidence": "[workbench/content.rs#L49](../../crates/workbench/src/content.rs#L49) 从屏幕与回滚的非空行推断区段，依赖提示符特征。未单独记录每条命令，非标准提示符可能让多条命令合并在同一区段。"
+      },
+      {
+        "issue": 3574,
+        "title": "zsh 启用 Starship 后看不到历史命令",
+        "evidence": "[workbench/content.rs#L57](../../crates/workbench/src/content.rs#L57) 仅识别有限提示符样式。[editor.rs#L77](../../apps/windterm/src/desktop/editor.rs#L77) 从近期输出取词，没有接入 zsh 历史的独立列表。未确认安装 Starship 导致原有记录消失。"
+      },
+      {
+        "issue": 3585,
+        "title": "历史命令缺少单条或批量删除操作",
+        "evidence": "[editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70) 候选临时生成，[editor.rs#L98](../../apps/windterm/src/desktop/editor.rs#L98) 可切换、接受或关闭，不能删除来源历史。"
+      }
+    ]
+  },
+  {
+    "theme": "命令补全与候选管理",
+    "items": [
+      {
+        "issue": 773,
+        "title": "Auto Completion 路线",
+        "evidence": "`apps/windterm/src/desktop/editor.rs` 仅按 Tab 从 snippets 和最近屏幕单词补全，未实现命令选项、参数、文件系统和上下文补全。"
+      },
+      {
+        "issue": 841,
+        "title": "默认命令候选中缺少 ll",
+        "evidence": "补全候选来自自定义片段和最近的屏幕输出。默认片段列表为空，也没有包含 `ll` 的内置命令库。 [editor.rs:70](../../apps/windterm/src/desktop/editor.rs#L70)、[config/workbench.rs:75](../../crates/config/src/workbench.rs#L75) [批次 2](batch-2.md#L134)、[批次 3](batch-3.md#L154)"
+      },
+      {
+        "issue": 910,
+        "title": "为补全提供显式总开关",
+        "evidence": "默认手动触发，配置只能设置片段，不能用开关禁止编辑器查询屏幕词。 [config/workbench.rs:43](../../crates/config/src/workbench.rs#L43)、[editor.rs:149](../../apps/windterm/src/desktop/editor.rs#L149)"
+      },
+      {
+        "issue": 932,
+        "title": "如何关闭代码自动提示",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 959,
+        "title": "单独禁止快捷命令参与补全",
+        "evidence": "手动补全始终合并片段和屏幕词，不能保留片段同时排除该候选来源。 [editor.rs:70](../../apps/windterm/src/desktop/editor.rs#L70)、[config/workbench.rs:55](../../crates/config/src/workbench.rs#L55)"
+      },
+      {
+        "issue": 960,
+        "title": "增加 awk、grep、sed 和 cut 命令候选",
+        "evidence": "没有内置命令词典，默认片段为空。这些词可来自屏幕或手动配置，但不预置。 [editor.rs:70](../../apps/windterm/src/desktop/editor.rs#L70)、[config/workbench.rs:75](../../crates/config/src/workbench.rs#L75)"
+      },
+      {
+        "issue": 1037,
+        "title": "zsh 输入时自动提供补全",
+        "evidence": "候选来自片段和屏幕词，需手动按 Tab，不读取 zsh 的实时命令上下文或自动弹出建议。 [editor.rs:70](../../apps/windterm/src/desktop/editor.rs#L70)、[editor.rs:149](../../apps/windterm/src/desktop/editor.rs#L149)"
+      },
+      {
+        "issue": 1080,
+        "title": "允许自定义接受补全的按键",
+        "evidence": "候选显示时回车固定接受，Tab 用于切换，设置结构没有确认键映射。 [editor.rs:101](../../apps/windterm/src/desktop/editor.rs#L101)、[config/workbench.rs:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 1967,
+        "title": "从自动补全中移除单条历史记录",
+        "evidence": "候选每次从片段和屏幕重新构造，列表只支持切换、接受和取消，不能持久移除单项。 [编辑器 L70](../../apps/windterm/src/desktop/editor.rs#L70) · [编辑器 L101](../../apps/windterm/src/desktop/editor.rs#L101)"
+      },
+      {
+        "issue": 2154,
+        "title": "补全列表缺少命令的选项和参数",
+        "evidence": "只收集片段及最近输出中与前缀匹配的词，不解析命令语法或请求参数候选。 [编辑器 L70](../../apps/windterm/src/desktop/editor.rs#L70)"
+      },
+      {
+        "issue": 2894,
+        "title": "提供 Docker 和 Kubernetes 命令专用补全",
+        "evidence": "候选仅来自配置片段及最近 512 行文本，不解析容器命令、资源名或子命令。 [editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70-L94)"
+      },
+      {
+        "issue": 3031,
+        "title": "开启补全后输入时仍不提示",
+        "evidence": "[editor.rs#L149](../../apps/windterm/src/desktop/editor.rs#L149) 仅本地编辑按 Tab 触发，普通字符只插入文本，没有随输随显的自动弹出模式。"
+      }
+    ]
+  },
+  {
+    "theme": "快捷命令管理与快捷栏布局",
+    "items": [
+      {
+        "issue": 207,
+        "title": "快速命令快捷搜索",
+        "evidence": "命令面板能过滤操作，但没有对 snippets/快速命令建立可搜索的独立列表。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 495,
+        "title": "快速命令关联会话",
+        "evidence": "快速命令是全局 snippets，未按 SessionProfile 关联或自动换栏。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 574,
+        "title": "快速命令过多时显示与换行问题",
+        "evidence": "snippets 只是一维字符串列表，菜单没有多行布局或长命令不换行策略。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 586,
+        "title": "快速命令自动设置与记忆",
+        "evidence": "snippets 是全局配置，未按会话记忆或支持多行 QuickBar 显示。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 850,
+        "title": "快捷栏换行并允许拖动高度",
+        "evidence": "`WorkbenchSettings.quick_bar` 最多配置 12 个单项动作。按钮固定在同一行，超宽后停止绘制，不能换行或拖动调整高度。 [render.rs:199](../../apps/windterm/src/desktop/render.rs#L199)、[render.rs:222](../../apps/windterm/src/desktop/render.rs#L222) [批次 2](batch-2.md#L142)、[批次 3](batch-3.md#L162)"
+      },
+      {
+        "issue": 1027,
+        "title": "快捷指令无法单独导出备份",
+        "evidence": "文本片段能随整份配置保存，没有独立快捷命令库的导出与恢复动作，未确认随机丢失。 [config/workbench.rs:55](../../crates/config/src/workbench.rs#L55)、[config/lib.rs:277](../../crates/config/src/lib.rs#L277)"
+      },
+      {
+        "issue": 1168,
+        "title": "快捷指令显示不完整",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2175,
+        "title": "随会话切换快捷命令组",
+        "evidence": "快捷栏与片段位于全局工作台设置，会话结构没有绑定命令组的字段。 [工作台设置 L44](../../crates/config/src/workbench.rs#L44) · [配置 L94](../../crates/config/src/lib.rs#L94)"
+      },
+      {
+        "issue": 2251,
+        "title": "按自定义条件显示快捷命令并批量编辑会话",
+        "evidence": "会话无条件标签或规则字段，快捷栏为全局列表，也没有批量修改会话属性的界面。 [配置 L94](../../crates/config/src/lib.rs#L94) · [工作台设置 L44](../../crates/config/src/workbench.rs#L44)"
+      },
+      {
+        "issue": 2297,
+        "title": "迁移后找不到快捷栏配置入口",
+        "evidence": "可在 TOML 中指定 `quick_bar`，但无界面配置按钮，也没有旧版目录导入流程。 [配置/workbench:43](../../crates/config/src/workbench.rs#L43) [工作台/render:199](../../apps/windterm/src/desktop/render.rs#L199)"
+      },
+      {
+        "issue": 2353,
+        "title": "增加可填写固定命令的标签栏",
+        "evidence": "快捷栏绑定预设动作，`snippets` 只能参与补全，没有固定命令标签。 [配置/workbench:9](../../crates/config/src/workbench.rs#L9) [editor:70](../../apps/windterm/src/desktop/editor.rs#L70)"
+      },
+      {
+        "issue": 2377,
+        "title": "为收藏命令提供独立分类窗口",
+        "evidence": "命令面板列出内置动作，片段是平铺文本列表，没有分组管理视图。 [menu:77](../../apps/windterm/src/desktop/menu.rs#L77) [配置/workbench:55](../../crates/config/src/workbench.rs#L55)"
+      },
+      {
+        "issue": 2421,
+        "title": "按分类保存常用命令",
+        "evidence": "`snippets` 是一维字符串数组，补全时统一过滤排序，没有类别字段和管理界面。 [配置/workbench:55](../../crates/config/src/workbench.rs#L55) [editor:70](../../apps/windterm/src/desktop/editor.rs#L70)"
+      },
+      {
+        "issue": 2476,
+        "title": "顺序切换标签、按会话组切命令及深色菜单",
+        "evidence": "Ctrl+Tab 已按序轮换，但快捷栏全局共用，未按组切换，也没有单独的系统菜单配色项。 [desktop:597](../../apps/windterm/src/desktop.rs#L597) [配置/workbench:43](../../crates/config/src/workbench.rs#L43) [工作台/render:199](../../apps/windterm/src/desktop/render.rs#L199)"
+      },
+      {
+        "issue": 2504,
+        "title": "快捷栏无法分多行显示全部命令",
+        "evidence": "绘制固定在第二行，超过可用列宽即停止。配置还限制最多 12 个动作，未实现多行分组。 [工作台/render:199](../../apps/windterm/src/desktop/render.rs#L199) [工作台/render:222](../../apps/windterm/src/desktop/render.rs#L222) [配置/workbench:98](../../crates/config/src/workbench.rs#L98)"
+      },
+      {
+        "issue": 2572,
+        "title": "快捷栏可拖高并自动排为多行",
+        "evidence": "绘制按单行累加横坐标，宽度不足就停止，鼠标拖动没有调整快捷栏高度的操作。 [工作台/render:199](../../apps/windterm/src/desktop/render.rs#L199) [desktop:500](../../apps/windterm/src/desktop.rs#L500)"
+      },
+      {
+        "issue": 2611,
+        "title": "执行快捷命令前确认并扩大溢出入口",
+        "evidence": "点击快捷按钮直接分派动作，宽度不足即停止绘制，没有通用执行确认或可调整的溢出菜单。 [desktop:514](../../apps/windterm/src/desktop.rs#L514) [工作台/render:207](../../apps/windterm/src/desktop/render.rs#L207)"
+      },
+      {
+        "issue": 2724,
+        "title": "为自定义常用命令设置一键执行",
+        "evidence": "快捷栏只接受预置动作，自定义片段用于补全，没有绑定成直接发送按钮。 [workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L55)、[editor.rs#L70](../../apps/windterm/src/desktop/editor.rs#L70-L94)"
+      },
+      {
+        "issue": 2887,
+        "title": "希望扩大快捷命令输入区",
+        "evidence": "编辑内容与状态共用最后一行，超过可用宽度会截断，没有可调高度。 [editor.rs#L25](../../apps/windterm/src/desktop/editor.rs#L25-L34)、[render.rs#L299](../../apps/windterm/src/desktop/render.rs#L299-L323)"
+      },
+      {
+        "issue": 2987,
+        "title": "快捷命令栏支持多行并调整高度",
+        "evidence": "按钮绘制在固定一行，宽度不足即停止，没有换行或拖动高度的行为。 [render.rs#L199](../../apps/windterm/src/desktop/render.rs#L199-L225)、[desktop.rs#L249](../../apps/windterm/src/desktop.rs#L249-L251)"
+      },
+      {
+        "issue": 3023,
+        "title": "中断传输后卡住、连接崩溃与快捷命令只能排一行",
+        "evidence": "[desktop/render.rs#L199](../../apps/windterm/src/desktop/render.rs#L199) 快捷栏固定单行，超宽停止绘制。拖放中断和拒连崩溃未复现，本行按布局缺失判定。"
+      },
+      {
+        "issue": 3030,
+        "title": "快捷命令能否整组复制或导出",
+        "evidence": "[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 的文本片段与快捷栏配置能随 TOML 迁移，但快捷栏只绑定固定动作，不能导出或导入整组自定义发送命令。"
+      },
+      {
+        "issue": 3105,
+        "title": "macOS 如何设置快捷命令",
+        "evidence": "[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 允许设置文本片段与预定义动作，[desktop/render.rs#L199](../../apps/windterm/src/desktop/render.rs#L199) 不能将任意命令绑定为一键发送按钮。"
+      },
+      {
+        "issue": 3122,
+        "title": "自定义快捷栏停靠位置",
+        "evidence": "[desktop/render.rs#L207](../../apps/windterm/src/desktop/render.rs#L207) 将按钮固定在第二行，超宽即停止。配置只能更换按钮及次序。"
+      },
+      {
+        "issue": 3140,
+        "title": "快捷命令窗口需要调节高度",
+        "evidence": "[desktop.rs#L249](../../apps/windterm/src/desktop.rs#L249) 普通工作台表头固定两行，[desktop/render.rs#L222](../../apps/windterm/src/desktop/render.rs#L222) 快捷按钮只占其中一行。"
+      },
+      {
+        "issue": 3565,
+        "title": "快捷栏需要停靠、树形分组及命令间延时",
+        "evidence": "[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 是一维动作数组，[desktop/render.rs#L199](../../apps/windterm/src/desktop/render.rs#L199) 单行布局，无停靠容器、分组或执行间隔。"
+      },
+      {
+        "issue": 3588,
+        "title": "快捷命令区高度不可调",
+        "evidence": "[desktop.rs#L249](../../apps/windterm/src/desktop.rs#L249) 表头高度仅在专注和普通模式间切换，[desktop/render.rs#L222](../../apps/windterm/src/desktop/render.rs#L222) 固定快捷栏纵坐标。"
+      },
+      {
+        "issue": 3611,
+        "title": "快捷栏分组需要纵向按钮布局",
+        "evidence": "[desktop/render.rs#L199](../../apps/windterm/src/desktop/render.rs#L199) 顺序累计横坐标，超宽即停止。[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 没有组和纵向展开方式。"
+      },
+      {
+        "issue": 3648,
+        "title": "串口场景需要自定义快捷命令布局",
+        "evidence": "[desktop/render.rs#L207](../../apps/windterm/src/desktop/render.rs#L207) 按单行横排功能键，[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 不支持多列、换行或折叠按钮组。"
+      }
+    ]
+  },
+  {
+    "theme": "命令发送、延时与多会话同步执行",
+    "items": [
+      {
+        "issue": 215,
+        "title": "Sender 按返回内容继续发送",
+        "evidence": "Sender 只发送编辑器一次结果，没有按远端输出匹配条件的动作编排器。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 299,
+        "title": "Sender 支持多个编辑框",
+        "evidence": "Sender 选择一个标签并使用一个编辑器，未提供多编辑器到多会话的映射。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 342,
+        "title": "Sender 指定会话显示序号",
+        "evidence": "Sender 菜单按标签标题显示，重复连接的可读序号功能未实现。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 510,
+        "title": "快速命令等待条件",
+        "evidence": "Sender 没有等待计时器、输出匹配器或条件动作。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 1161,
+        "title": "批量执行增加同步按钮",
+        "evidence": "发送器按一次发送完成，没有等待上一条命令结束的批量队列，见 `apps/windterm/src/desktop/editor.rs`。"
+      },
+      {
+        "issue": 1212,
+        "title": "重命名发送器标签并支持十六进制复制",
+        "evidence": "发送器编辑器没有标签重命名或十六进制模式，见 `apps/windterm/src/desktop/editor.rs`。"
+      },
+      {
+        "issue": 2266,
+        "title": "快捷命令之间插入延时",
+        "evidence": "快捷栏只有预设操作，编辑器一次提交整行，没有分段等待或延时指令。 [配置/workbench:9](../../crates/config/src/workbench.rs#L9) [editor:150](../../apps/windterm/src/desktop/editor.rs#L150)"
+      },
+      {
+        "issue": 2289,
+        "title": "快捷命令的换行转义与预期不符",
+        "evidence": "编辑器只能在提交时追加选定行尾，未解析文本中间的 `\\n` 或 `\\r` 指令。 [editor:58](../../apps/windterm/src/desktop/editor.rs#L58) [editor:150](../../apps/windterm/src/desktop/editor.rs#L150)"
+      },
+      {
+        "issue": 2338,
+        "title": "用快捷命令按钮向多会话发送",
+        "evidence": "同步输入可分发给勾选组，但快捷栏不能绑定任意命令，发送器路径只发往选中标签。 [interaction:120](../../apps/windterm/src/desktop/interaction.rs#L120) [desktop:429](../../apps/windterm/src/desktop.rs#L429) [配置/workbench:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 2386,
+        "title": "快捷栏支持等待一秒的转义指令",
+        "evidence": "动作按钮按枚举分派，文本提交直接追加行尾，没有把 `\\p` 转为定时等待的步骤。 [配置/workbench:9](../../crates/config/src/workbench.rs#L9) [editor:150](../../apps/windterm/src/desktop/editor.rs#L150)"
+      },
+      {
+        "issue": 2493,
+        "title": "快捷命令支持十六进制数据",
+        "evidence": "编辑器发送文本的 UTF-8 字节并追加行尾，没有十六进制字符串解码或二进制动作类型。 [editor:150](../../apps/windterm/src/desktop/editor.rs#L150) [配置/workbench:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 2585,
+        "title": "多条快捷命令之间如何增加等待",
+        "evidence": "编辑器一次性生成字节，发送队列只在通道忙时重试，没有按命令配置间隔或等前一条完成的功能。 [editor:150](../../apps/windterm/src/desktop/editor.rs#L150) [desktop:359](../../apps/windterm/src/desktop.rs#L359)"
+      },
+      {
+        "issue": 2610,
+        "title": "快捷文本中的换行和制表转义难以控制",
+        "evidence": "片段校验禁止控制字符，编辑器也拒绝插入控制字符，未提供原样文本与转义模式开关。 [配置/workbench:93](../../crates/config/src/workbench.rs#L93) [editor:58](../../apps/windterm/src/desktop/editor.rs#L58)"
+      },
+      {
+        "issue": 2963,
+        "title": "选中多台主机后一次连接并执行同一命令",
+        "evidence": "同步输入仅作用于已打开且勾选的标签，发送器只选单个目标，没有按主机列表自动连接后批量执行的入口。 [interaction.rs#L120](../../apps/windterm/src/desktop/interaction.rs#L120-L145)、[menu.rs#L207](../../apps/windterm/src/desktop/menu.rs#L207-L224)"
+      },
+      {
+        "issue": 2988,
+        "title": "发送器支持快捷粘贴、保存间隔及加载文本",
+        "evidence": "支持向编辑器粘贴单行文本，但会拒绝控制字符。没有发送间隔持久化或从文件装入内容的动作。 [desktop.rs#L475](../../apps/windterm/src/desktop.rs#L475-L481)、[editor.rs#L58](../../apps/windterm/src/desktop/editor.rs#L58-L68)"
+      },
+      {
+        "issue": 3539,
+        "title": "发送次数修改无效",
+        "evidence": "[desktop.rs#L429](../../apps/windterm/src/desktop.rs#L429) 发送器仅发送一次就关闭，[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 没有发送次数参数或计数循环。"
+      },
+      {
+        "issue": 3655,
+        "title": "直接读取本地文本文件作为待发送命令",
+        "evidence": "[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 仅发送当前编辑缓冲区，[menu.rs#L220](../../apps/windterm/src/desktop/menu.rs#L220) 没有从文件载入内容的步骤。"
+      },
+      {
+        "issue": 3667,
+        "title": "点击发送栏中的一行就发送该行",
+        "evidence": "[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 只有单个编辑缓冲区，按 Enter 整体发送，没有逐行点击目标。"
+      },
+      {
+        "issue": 3668,
+        "title": "发送面板增加逐行点击发送",
+        "evidence": "[menu.rs#L220](../../apps/windterm/src/desktop/menu.rs#L220) 选择目标后打开单行编辑器，[desktop.rs#L429](../../apps/windterm/src/desktop.rs#L429) 发送完关闭。另一条同类请求也未实现。"
+      },
+      {
+        "issue": 3686,
+        "title": "保存会话发送间隔并在重启后恢复",
+        "evidence": "[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 发送是一次性操作，[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 没有周期发送或持久化间隔字段。"
+      }
+    ]
+  },
+  {
+    "theme": "脚本、宏、触发器与自动执行",
+    "items": [
+      {
+        "issue": 265,
+        "title": "支持 JS、Python、TTL 输入脚本",
+        "evidence": "配置只有静态 snippets 和本地编辑器，没有 JS/Python/TTL 脚本执行器。（依据：`apps/windterm/src/desktop/editor.rs`、`apps/windterm/src/input.rs` 与 `crates/config/src/workbench.rs`）"
+      },
+      {
+        "issue": 876,
+        "title": "打开既有会话后自动运行自定义脚本",
+        "evidence": "启动阶段没有脚本钩子，恢复布局时也只是重新启动配置的通道。 [interaction.rs:27](../../apps/windterm/src/desktop/interaction.rs#L27)、[config/lib.rs:104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 898,
+        "title": "脚本、宏和插件扩展系统",
+        "evidence": "可用固定动作与文本片段，缺少脚本执行环境、宏录制及插件加载接口。 [config/workbench.rs:9](../../crates/config/src/workbench.rs#L9)、[editor.rs:70](../../apps/windterm/src/desktop/editor.rs#L70)"
+      },
+      {
+        "issue": 1911,
+        "title": "用脚本按间隔自动发送命令",
+        "evidence": "发送器提交一次即关闭，操作列表没有脚本执行器或定时发送任务。 [工作台 L429](../../apps/windterm/src/desktop.rs#L429) · [工作台设置 L9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 2142,
+        "title": "触发器获取脚本输出并传回终端",
+        "evidence": "当前可手动发送命令，没有输出匹配、脚本回调或将结果送回终端的动作链。 [工作台设置 L9](../../crates/config/src/workbench.rs#L9) · [工作台 L429](../../apps/windterm/src/desktop.rs#L429)"
+      },
+      {
+        "issue": 2226,
+        "title": "增加会话自动化脚本支持",
+        "evidence": "发送器仅接受一次命令，工作台没有会话事件驱动的脚本执行接口。 [工作台设置 L9](../../crates/config/src/workbench.rs#L9) · [工作台 L429](../../apps/windterm/src/desktop.rs#L429)"
+      },
+      {
+        "issue": 2309,
+        "title": "增加会话脚本自动化",
+        "evidence": "现有片段用于补全，命令发送器面向单个标签，无按输出触发的脚本运行入口。 [editor:70](../../apps/windterm/src/desktop/editor.rs#L70) [menu:220](../../apps/windterm/src/desktop/menu.rs#L220)"
+      },
+      {
+        "issue": 2371,
+        "title": "提供终端脚本接口并说明计划",
+        "evidence": "可启动外部程序，但命令表没有会话脚本执行器或控制会话的脚本接口。上游排期不作判断。 [pty:36](../../crates/protocol/src/pty.rs#L36) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2427,
+        "title": "让快捷命令通过脚本动态生成文本",
+        "evidence": "命令发送器读取编辑框内容并直接发送，快捷动作没有脚本求值或生成文本回调。 [editor:150](../../apps/windterm/src/desktop/editor.rs#L150) [desktop:429](../../apps/windterm/src/desktop.rs#L429)"
+      },
+      {
+        "issue": 2475,
+        "title": "如何使用触发器调用脚本",
+        "evidence": "现有命令由键盘或菜单分派，没有根据会话输出匹配规则并运行脚本的接口。 [desktop:318](../../apps/windterm/src/desktop.rs#L318) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2520,
+        "title": "支持通过 Python 等脚本操作终端",
+        "evidence": "自定义协议可以启动解释器进程，但没有控制现有会话的脚本引擎或菜单。 [pty:36](../../crates/protocol/src/pty.rs#L36) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2609,
+        "title": "建立连接后自动执行多条命令",
+        "evidence": "会话启动只打开目标、处理日志并创建视图，没有连接成功后按序发送多条命令的配置。 [interaction:27](../../apps/windterm/src/desktop/interaction.rs#L27) [config:104](../../crates/config/src/lib.rs#L104)"
+      },
+      {
+        "issue": 2822,
+        "title": "触发器匹配文本后提取内容并发送回车",
+        "evidence": "现有文本搜索只返回命中位置，没有匹配后提取片段并自动发送的规则引擎。 [workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L55)、[content.rs#L22](../../crates/workbench/src/content.rs#L22-L46)"
+      },
+      {
+        "issue": 2932,
+        "title": "增加可快速启停规则的触发器面板",
+        "evidence": "当前动作列表没有触发器管理、独立面板或规则启停操作。 [workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L41)、[menu.rs#L73](../../apps/windterm/src/desktop/menu.rs#L73-L101)"
+      },
+      {
+        "issue": 2976,
+        "title": "Linux 下没有触发器提示音",
+        "evidence": "没有文本命中后播放声音的动作、音效选择或试听功能。 [workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L55)、[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8-L39)"
+      },
+      {
+        "issue": 3033,
+        "title": "找不到宏配置和执行入口",
+        "evidence": "[config/workbench.rs#L9](../../crates/config/src/workbench.rs#L9) 快捷动作是固定枚举，片段供补全使用，无宏录制、编排或回放。"
+      },
+      {
+        "issue": 3089,
+        "title": "经跳板菜单按步骤自动输入",
+        "evidence": "[ssh.rs#L62](../../crates/protocol/src/ssh.rs#L62) 支持跳转链，[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 只一次性发送文本，不能等待多次菜单提示并按步骤应答。"
+      },
+      {
+        "issue": 3109,
+        "title": "请求支持 VBS 脚本",
+        "evidence": "[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有脚本运行操作。[pty.rs#L36](../../crates/protocol/src/pty.rs#L36) 可启动外部进程，未嵌入 VBS 脚本环境。"
+      },
+      {
+        "issue": 3163,
+        "title": "macOS 的会话自动化选项不生效",
+        "evidence": "[config/lib.rs#L94](../../crates/config/src/lib.rs#L94) 只规定是否自动启动，不提供原帖所需的会话交互自动化。"
+      },
+      {
+        "issue": 3232,
+        "title": "触发脚本请求网络数据并送入终端",
+        "evidence": "[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 无触发器管理或脚本引擎，[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 只能发送编辑好的文本。"
+      },
+      {
+        "issue": 3233,
+        "title": "触发器通过 HTTP 请求获取待发送文本",
+        "evidence": "[config/workbench.rs#L9](../../crates/config/src/workbench.rs#L9) 预置操作没有网络请求动作，在线检索只打开浏览器，不将响应送回会话。"
+      },
+      {
+        "issue": 3575,
+        "title": "希望会话启动时运行脚本",
+        "evidence": "[config/lib.rs#L94](../../crates/config/src/lib.rs#L94) 无启动后脚本字段，[interaction.rs#L27](../../apps/windterm/src/desktop/interaction.rs#L27) 打开通道后只初始化视图和日志。"
+      },
+      {
+        "issue": 3579,
+        "title": "会话设置需支持附加命令处理选项",
+        "evidence": "[config/lib.rs#L104](../../crates/config/src/lib.rs#L104) 未提供连接后自动执行命令的设置，[editor.rs#L150](../../apps/windterm/src/desktop/editor.rs#L150) 发送器只在用户主动提交时发送。"
+      },
+      {
+        "issue": 3584,
+        "title": "需要按会话配置自动化脚本",
+        "evidence": "[interaction.rs#L27](../../apps/windterm/src/desktop/interaction.rs#L27) 建连后未运行脚本，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 也没有脚本管理器。"
+      }
+    ]
+  },
+  {
+    "theme": "关键词高亮、搜索与过滤",
+    "items": [
+      {
+        "issue": 389,
+        "title": "自定义关键词高亮",
+        "evidence": "没有按关键词改变终端 Style 的高亮规则，只有搜索命中高亮。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 394,
+        "title": "自定义关键词高亮功能",
+        "evidence": "同 #389，没有关键词规则配置。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 692,
+        "title": "自定义日志关键字及高亮颜色",
+        "evidence": "渲染器叠加选区、搜索命中和配对字符的高亮。主题配置无法保存自定义关键词规则，绘制时也不按词表上色。 [render.rs:69](../../apps/windterm/src/desktop/render.rs#L69)、[render.rs:404](../../apps/windterm/src/desktop/render.rs#L404) [批次 2](batch-2.md#L32)、[批次 3](batch-3.md#L57)"
+      },
+      {
+        "issue": 805,
+        "title": "为 vi 内的日志、数字和关键字着色",
+        "evidence": "终端保留远端 SGR 颜色，额外高亮仅用于搜索、选区等，没有按文件类型、IP、时间或关键字着色的本地规则。 [render.rs:61](../../apps/windterm/src/desktop/render.rs#L61)、[render.rs:404](../../apps/windterm/src/desktop/render.rs#L404) [批次 2](batch-2.md#L105)、[批次 3](batch-3.md#L130)"
+      },
+      {
+        "issue": 1143,
+        "title": "Vim 语法高亮",
+        "evidence": "终端只处理 SGR 样式，没有 Vim 语法或关键词高亮器。"
+      },
+      {
+        "issue": 2104,
+        "title": "Vim 中没有客户端关键词高亮",
+        "evidence": "可显示应用发来的颜色及搜索命中，未配置按关键词自动着色的规则。 [绘制 L404](../../apps/windterm/src/desktop/render.rs#L404) · [VT解析 L320](../../crates/terminal/src/parser.rs#L320)"
+      },
+      {
+        "issue": 2105,
+        "title": "自定义高亮所有指定单词",
+        "evidence": "查找可定位字面匹配，绘制时标出当前命中，不支持为多个单词持久设色。 [内容视图 L22](../../crates/workbench/src/content.rs#L22) · [绘制 L404](../../apps/windterm/src/desktop/render.rs#L404)"
+      },
+      {
+        "issue": 2110,
+        "title": "增加关闭文字颜色和高亮的开关",
+        "evidence": "部分终端型号按单色处理，但不能在当前型号下单独禁用所有颜色和高亮。 [型号 L52](../../crates/terminal/src/model.rs#L52) · [VT解析 L320](../../crates/terminal/src/parser.rs#L320)"
+      },
+      {
+        "issue": 2201,
+        "title": "重启后自定义高亮规则丢失",
+        "evidence": "只有配色及成对分隔符等设置，配置模型中没有可持久化的文本高亮规则列表。 [工作台设置 L43](../../crates/config/src/workbench.rs#L43) · [配置 L210](../../crates/config/src/lib.rs#L210)"
+      },
+      {
+        "issue": 2411,
+        "title": "重开后高亮丢失，希望平铺会话并同步执行",
+        "evidence": "布局快照不保存文本高亮。已有横竖分屏和勾选组同步输入，仍缺高亮持久化。 [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18) [desktop:610](../../apps/windterm/src/desktop.rs#L610) [interaction:120](../../apps/windterm/src/desktop/interaction.rs#L120)"
+      },
+      {
+        "issue": 2507,
+        "title": "交换机状态词需要按含义着色",
+        "evidence": "现有渲染依据终端样式、选区和搜索命中，没有为设备状态词配置独立匹配色的规则。 [工作台/render:61](../../apps/windterm/src/desktop/render.rs#L61) [工作台/render:404](../../apps/windterm/src/desktop/render.rs#L404)"
+      },
+      {
+        "issue": 2548,
+        "title": "触发器高亮不能区分大小写",
+        "evidence": "内容搜索可按字面量查找，但没有可持久化的触发器高亮规则及大小写选项。 [content:22](../../crates/workbench/src/content.rs#L22) [配置/workbench:43](../../crates/config/src/workbench.rs#L43)"
+      },
+      {
+        "issue": 2569,
+        "title": "会话重连后指定文本的高亮失效",
+        "evidence": "重启会创建新视图。搜索高亮只存在于当前视图，布局快照不保存高亮规则。 [interaction:48](../../apps/windterm/src/desktop/interaction.rs#L48) [content:78](../../crates/workbench/src/content.rs#L78) [persistence:18](../../crates/workbench/src/layout/persistence.rs#L18)"
+      },
+      {
+        "issue": 2847,
+        "title": "关键词高亮无法跨会话共享",
+        "evidence": "高亮保存在各自的终端视图中，当前只绘制单个搜索命中，没有共享关键词规则集。 [content.rs#L79](../../crates/workbench/src/content.rs#L79-L91)、[render.rs#L404](../../apps/windterm/src/desktop/render.rs#L404-L412)"
+      },
+      {
+        "issue": 3587,
+        "title": "按关键字过滤显示行及日志",
+        "evidence": "[workbench/content.rs#L22](../../crates/workbench/src/content.rs#L22) 返回搜索命中，未改变可见行集合。[session/logging.rs#L75](../../crates/session/src/logging.rs#L75) 也不按内容筛选记录。"
+      },
+      {
+        "issue": 3657,
+        "title": "自定义高亮无法保存并应用到全部会话",
+        "evidence": "[desktop/render.rs#L404](../../apps/windterm/src/desktop/render.rs#L404) 只根据当前视图状态绘制，[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 可设分隔符但无持久化关键字规则列表。"
+      },
+      {
+        "issue": 3676,
+        "title": "希望导出高亮规则供其他工具复用",
+        "evidence": "[config/workbench.rs#L43](../../crates/config/src/workbench.rs#L43) 有配对分隔符配置，[desktop/render.rs#L404](../../apps/windterm/src/desktop/render.rs#L404) 没有可序列化、可交换的规则集合。"
+      }
+    ]
+  },
+  {
+    "theme": "日志记录、时间戳与行号",
+    "items": [
+      {
+        "issue": 240,
+        "title": "自定义日志文件名与内容格式",
+        "evidence": "日志配置只有目录、大小和保留数，没有手动日志的文件名/内容模板字段。（依据：`crates/session/src/logging.rs`、`crates/session/tests/logging.rs` 与 README 日志说明）"
+      },
+      {
+        "issue": 556,
+        "title": "日志文件出现 %v",
+        "evidence": "日志模块写入可见文本，不解析 `%v` 模板；当前日志配置也没有该占位符定义。（依据：`crates/session/src/logging.rs`、`crates/session/tests/logging.rs` 与 README 日志说明）"
+      },
+      {
+        "issue": 890,
+        "title": "专注模式增加可见的时间戳开关",
+        "evidence": "时间戳动作可通过命令面板调用，但专注模式过滤掉整行快捷按钮，没有单独保留该开关。 [render.rs:199](../../apps/windterm/src/desktop/render.rs#L199)、[desktop.rs:680](../../apps/windterm/src/desktop.rs#L680)"
+      },
+      {
+        "issue": 990,
+        "title": "恢复显示时间戳和行号",
+        "evidence": "时间戳可以重新打开，行首只绘制时间和折叠计数，没有独立行号开关。 [desktop.rs:680](../../apps/windterm/src/desktop.rs#L680)、[render.rs:383](../../apps/windterm/src/desktop/render.rs#L383)"
+      },
+      {
+        "issue": 992,
+        "title": "日志保存路径不生效",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 2067,
+        "title": "行时间固定为 UTC，无法按本地时区显示",
+        "evidence": "时分秒直接由纪元秒数取模，设置只有显示开关，未应用本地偏移。 [内容视图 L73](../../crates/workbench/src/content.rs#L73) · [工作台设置 L45](../../crates/config/src/workbench.rs#L45)"
+      },
+      {
+        "issue": 2117,
+        "title": "保存日志时同时写入时间戳",
+        "evidence": "显示层可以绘制行时间，但日志只写解析得到的文本，未为行添加时间前缀。 [日志 L73](../../crates/session/src/logging.rs#L73) · [绘制 L388](../../apps/windterm/src/desktop/render.rs#L388)"
+      },
+      {
+        "issue": 2149,
+        "title": "默认日志路径和文件名模板未应用",
+        "evidence": "统一目录可配置且会被使用，但子目录由会话编号等生成，不能指定完整文件名模板。 [配置 L354](../../crates/config/src/lib.rs#L354) · [日志 L55](../../crates/session/src/logging.rs#L55)"
+      },
+      {
+        "issue": 2300,
+        "title": "希望日志时间戳精确到毫秒或微秒",
+        "evidence": "日志只写解析后的可打印内容。侧栏时间单独取整秒并格式化，不能配置小数位。 [logging:73](../../crates/session/src/logging.rs#L73) [content:73](../../crates/workbench/src/content.rs#L73)"
+      },
+      {
+        "issue": 2372,
+        "title": "自定义鼠标悬停解析时间戳的时区",
+        "evidence": "指针移动只处理拖动和显隐，行时间固定转为 UTC，没有悬停转换及可选时区。 [native:144](../../apps/windterm/src/desktop/native.rs#L144) [content:73](../../crates/workbench/src/content.rs#L73)"
+      },
+      {
+        "issue": 2468,
+        "title": "长时间空闲后左侧时间看起来过旧",
+        "evidence": "行时间只在首个字形写入时设置。同一行空闲后继续写仍显示旧值，且显示为 UTC。这能解释时间差，未证明系统时钟漂移。 [screen:284](../../crates/terminal/src/screen.rs#L284) [screen:374](../../crates/terminal/src/screen.rs#L374) [content:73](../../crates/workbench/src/content.rs#L73)"
+      },
+      {
+        "issue": 2483,
+        "title": "日志首行可选写入时间标头",
+        "evidence": "新段只创建文件，记录首批内容前没有写入时间头。日志选项也不含标头开关。 [logging:43](../../crates/session/src/logging.rs#L43) [logging:73](../../crates/session/src/logging.rs#L73) [配置/workbench:109](../../crates/config/src/workbench.rs#L109)"
+      },
+      {
+        "issue": 2617,
+        "title": "终端行首显示毫秒或自定义时间头",
+        "evidence": "固定使用 UTC 时分秒，先取整数秒再格式化。配置只有时间显示开关，没有格式和精度项。 [content:73](../../crates/workbench/src/content.rs#L73) [配置/workbench:45](../../crates/config/src/workbench.rs#L45)"
+      },
+      {
+        "issue": 2893,
+        "title": "开启日志可能阻塞工作台",
+        "evidence": "输出轮询路径同步写文件，轮换时还要创建和删除分段，慢磁盘会阻塞同一线程。未测原帖卡顿时长。 [session/lib.rs#L354](../../crates/session/src/lib.rs#L354-L371)、[logging.rs#L73](../../crates/session/src/logging.rs#L73-L93)"
+      },
+      {
+        "issue": 3056,
+        "title": "Windows 出错后找不到调试日志",
+        "evidence": "[session/logging.rs#L73](../../crates/session/src/logging.rs#L73) 只录制终端可见文本，[main.rs#L28](../../apps/windterm/src/main.rs#L28) 报错走标准错误，未提供应用诊断日志。"
+      },
+      {
+        "issue": 3132,
+        "title": "保存日志时带上行时间",
+        "evidence": "[desktop/render.rs#L383](../../apps/windterm/src/desktop/render.rs#L383) 时间只绘制在视图上，[session/logging.rs#L75](../../crates/session/src/logging.rs#L75) 记录解析出的文本，不附加显示时间。"
+      },
+      {
+        "issue": 3151,
+        "title": "导出当前终端文本并用指定编辑器打开",
+        "evidence": "[main.rs#L165](../../apps/windterm/src/main.rs#L165) 提供离线快照，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有把活动屏幕导出到临时文件再启动编辑器的动作。"
+      },
+      {
+        "issue": 3729,
+        "title": "日志需要及时落盘并能指定程序打开",
+        "evidence": "[session/logging.rs#L92](../../crates/session/src/logging.rs#L92) 逐批写文件但未逐批强制同步到磁盘。[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有打开日志目录或指定分析程序的操作。"
+      }
+    ]
+  },
+  {
+    "theme": "资源监控、状态提示与网络诊断",
+    "items": [
+      {
+        "issue": 65,
+        "title": "远端主机状态监控与 macOS 支持",
+        "evidence": "工作区没有远端 CPU、内存、IO、网络监控协议，macOS 原生验收也未完成，存在两项缺失。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 163,
+        "title": "增加系统资源监控",
+        "evidence": "没有读取远端资源指标的协议或面板。（依据：`README.md`、`docs/features.md` 及对应 crate 的公开 API 与测试）"
+      },
+      {
+        "issue": 298,
+        "title": "多标签后台执行提示",
+        "evidence": "后台会话有输出事件和重绘，但标签没有未聚焦更新闪烁/通知状态。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 337,
+        "title": "通信上下行提示图标",
+        "evidence": "状态层没有上行/下行事件指示器或通信灯。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 671,
+        "title": "增加资源监控窗口",
+        "evidence": "目前只监控会话和传输状态，缺少远端 CPU、内存等资源的采集协议和监控窗口。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`） [批次 1](batch-1.md#L310)、[批次 3](batch-3.md#L41)"
+      },
+      {
+        "issue": 803,
+        "title": "显示 CPU 和内存使用率",
+        "evidence": "工作台视图和命令仅管理终端、文件等状态，没有资源采样器或实时监控面板。 [menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)、[desktop.rs:114](../../apps/windterm/src/desktop.rs#L114)"
+      },
+      {
+        "issue": 817,
+        "title": "增加远程性能状态窗口",
+        "evidence": "原生窗口承载工作台内容，命令集中没有远程性能采集和展示项。 [menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)、[native.rs:19](../../apps/windterm/src/desktop/native.rs#L19)"
+      },
+      {
+        "issue": 963,
+        "title": "提供进程监控列表",
+        "evidence": "工作台维护会话和视图，没有按进程采样、排序或展示资源用量的面板。 [desktop.rs:114](../../apps/windterm/src/desktop.rs#L114)、[menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)"
+      },
+      {
+        "issue": 975,
+        "title": "增加 CPU、内存及磁盘仪表盘",
+        "evidence": "可用动作中没有主机资源查询与图表，也没有配置仪表盘的入口。 [menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)、[config/workbench.rs:9](../../crates/config/src/workbench.rs#L9)"
+      },
+      {
+        "issue": 1034,
+        "title": "关闭提示音",
+        "evidence": "终端没有可配置 bell 静音设置，见 `crates/terminal/src/parser.rs`。"
+      },
+      {
+        "issue": 1077,
+        "title": "查看 CPU、内存、进程及实时网络流量",
+        "evidence": "视图状态中没有主机指标数据，菜单也没有系统或进程监控视图。 [desktop.rs:114](../../apps/windterm/src/desktop.rs#L114)、[menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)"
+      },
+      {
+        "issue": 1099,
+        "title": "增加系统资源监控功能",
+        "evidence": "工作台命令和状态中没有 CPU、内存等指标的采样、刷新或展示逻辑。 [menu.rs:9](../../apps/windterm/src/desktop/menu.rs#L9)、[desktop.rs:114](../../apps/windterm/src/desktop.rs#L114)"
+      },
+      {
+        "issue": 2039,
+        "title": "动态显示负载和流量并随 cd 切换文件目录",
+        "evidence": "未采集远端负载或流量，文件面板按目录操作导航，不跟随 Shell 的工作目录。 [绘制 L299](../../apps/windterm/src/desktop/render.rs#L299) · [文件导航 L201](../../crates/workbench/src/explorer.rs#L201)"
+      },
+      {
+        "issue": 2070,
+        "title": "图形化显示系统资源监控",
+        "evidence": "窗格和状态行只展示终端、编辑及会话状态，未采样或绘制资源趋势。 [绘制 L271](../../apps/windterm/src/desktop/render.rs#L271) · [绘制 L299](../../apps/windterm/src/desktop/render.rs#L299)"
+      },
+      {
+        "issue": 2134,
+        "title": "在系统监控中显示实时上传下载速率",
+        "evidence": "当前显示任务已传和总字节数，无单位时间速率计算或系统网络监控。 [文件面板 L162](../../apps/windterm/src/desktop/explorer.rs#L162)"
+      },
+      {
+        "issue": 2211,
+        "title": "系统监控增加网络流量监测",
+        "evidence": "只有单项文件任务字节数，没有采集、汇总和显示系统网络吞吐的面板。 [绘制 L299](../../apps/windterm/src/desktop/render.rs#L299) · [文件面板 L162](../../apps/windterm/src/desktop/explorer.rs#L162)"
+      },
+      {
+        "issue": 2505,
+        "title": "希望增加内置网络诊断工具",
+        "evidence": "工作台命令表和命令行选项均无所提网络工具入口。 [menu:8](../../apps/windterm/src/desktop/menu.rs#L8) [main:48](../../apps/windterm/src/main.rs#L48)"
+      }
+    ]
+  },
+  {
+    "theme": "智能辅助与外部程序集成",
+    "items": [
+      {
+        "issue": 2630,
+        "title": "在 PySide6 项目中嵌入终端",
+        "evidence": "工作区提供 Rust 终端库，原生前端用 eframe，未提供 Python 绑定或可嵌入的 Qt 控件。 [Cargo:1](../../Cargo.toml#L1) [terminal:208](../../crates/terminal/src/lib.rs#L208) [native:19](../../apps/windterm/src/desktop/native.rs#L19)"
+      },
+      {
+        "issue": 2730,
+        "title": "集成大语言模型对话与终端助手",
+        "evidence": "只有本地动作与网页搜索入口，没有模型服务配置或对话面板。 [workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L55)、[menu.rs#L73](../../apps/windterm/src/desktop/menu.rs#L73-L114)"
+      },
+      {
+        "issue": 2745,
+        "title": "提供可控制终端的 MCP 服务",
+        "evidence": "会话库有收发接口，应用没有暴露 MCP 服务或对应工具。 [main.rs#L48](../../apps/windterm/src/main.rs#L48-L90)、[session/lib.rs#L284](../../crates/session/src/lib.rs#L284-L315)"
+      },
+      {
+        "issue": 2870,
+        "title": "增加终端 AI 辅助功能",
+        "evidence": "菜单只提供本地命令及外部网页搜索，没有内置智能助手或模型配置。 [menu.rs#L73](../../apps/windterm/src/desktop/menu.rs#L73-L114)、[workbench.rs#L9](../../crates/config/src/workbench.rs#L9-L55)"
+      },
+      {
+        "issue": 3634,
+        "title": "希望增加 AI 辅助操作",
+        "evidence": "[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 只有固定工作台命令和选区检索，没有模型调用或辅助面板。"
+      },
+      {
+        "issue": 3725,
+        "title": "希望接入多种 AI 模型并自动判断和执行",
+        "evidence": "[config/workbench.rs#L9](../../crates/config/src/workbench.rs#L9) 是固定操作集，没有模型配置、推理或自动执行流程。"
+      }
+    ]
+  },
+  {
+    "theme": "界面翻译与多语言支持",
+    "items": [
+      {
+        "issue": 88,
+        "title": "多语言支持",
+        "evidence": "仅实现 `en` 与 `zh`/`zh-CN` 的部分菜单文字，完整多语言资源缺失。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 176,
+        "title": "多语言支持建议",
+        "evidence": "语言开关和中文菜单已实现，但翻译覆盖面有限，完整多语言仍缺失。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 211,
+        "title": "中文版何时发布",
+        "evidence": "已实现中文菜单开关，但没有完整的中文翻译资源，需求仍部分存在。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 217,
+        "title": "中文版本计划",
+        "evidence": "同 #176，已有中文切换但翻译不完整。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 301,
+        "title": "国际化与翻译",
+        "evidence": "同 #88/#176，只有有限的英文/中文 UI 文字。（依据：`crates/workbench/src/`、`apps/windterm/src/desktop/`、`crates/config/src/workbench.rs` 与 `docs/features.md`）"
+      },
+      {
+        "issue": 926,
+        "title": "更新简体中文翻译",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1951,
+        "title": "中文翻译不完整且缺统一语言资源",
+        "evidence": "命令有中英文标签，发送中、日志失败及部分状态提示仍硬编码为英文。 [命令菜单 L40](../../apps/windterm/src/desktop/menu.rs#L40) · [绘制 L299](../../apps/windterm/src/desktop/render.rs#L299)"
+      },
+      {
+        "issue": 2234,
+        "title": "加入韩语界面翻译",
+        "evidence": "语言开关只区分中文和英文，未加载韩语资源。 [工作台 L192](../../apps/windterm/src/desktop.rs#L192) · [命令菜单 L40](../../apps/windterm/src/desktop/menu.rs#L40)"
+      },
+      {
+        "issue": 2319,
+        "title": "补齐中文界面翻译",
+        "evidence": "命令表有中文，文件管理器的帮助和任务状态仍直接写为英文，切换语言也不会替换。 [menu:8](../../apps/windterm/src/desktop/menu.rs#L8) [面板/explorer:140](../../apps/windterm/src/desktop/explorer.rs#L140)"
+      },
+      {
+        "issue": 2446,
+        "title": "提供可维护的中文语言文件并补齐遗漏文案",
+        "evidence": "命令中英文字串写在 Rust 常量里，尚无可单独交付的语言包，文件面板仍含固定英文。 [menu:8](../../apps/windterm/src/desktop/menu.rs#L8) [面板/explorer:140](../../apps/windterm/src/desktop/explorer.rs#L140)"
+      },
+      {
+        "issue": 2612,
+        "title": "改善西班牙语翻译",
+        "evidence": "目前仅在中英文之间切换，西班牙语设置回退英文，缺少可使用的西语界面。 [desktop:192](../../apps/windterm/src/desktop.rs#L192) [menu:8](../../apps/windterm/src/desktop/menu.rs#L8)"
+      },
+      {
+        "issue": 2711,
+        "title": "改善日文界面翻译",
+        "evidence": "语言判断只识别中文及英文回退，不能加载日文翻译。 [desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192)、[menu.rs#L78](../../apps/windterm/src/desktop/menu.rs#L78-L86)"
+      },
+      {
+        "issue": 2934,
+        "title": "提供可由社区维护的翻译文件",
+        "evidence": "文案是源码内的中英文静态表，没有可单独更新的翻译文件或日语资源加载器。 [menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8-L45)、[desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192)"
+      },
+      {
+        "issue": 2980,
+        "title": "支持繁体中文语言文件",
+        "evidence": "只识别 zh 和 zh-CN，其他值回退英文，不能直接加载提交的繁体中文包。 [desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192)、[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8-L45)"
+      },
+      {
+        "issue": 3013,
+        "title": "日文否定按钮翻译错误",
+        "evidence": "缺少日文文案和语言分支，无法提供正确的日文按钮。上游那条误译未被引入。 [desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192)、[menu.rs#L40](../../apps/windterm/src/desktop/menu.rs#L40-L45)"
+      },
+      {
+        "issue": 3139,
+        "title": "改进繁体中文界面",
+        "evidence": "[desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192) 仅对 zh 和 zh-CN 启用中文，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 只有简体中文和英文，未接入繁体语言资源。"
+      },
+      {
+        "issue": 3331,
+        "title": "修正韩语界面翻译",
+        "evidence": "[desktop.rs#L192](../../apps/windterm/src/desktop.rs#L192) 对韩语回退英文，[menu.rs#L8](../../apps/windterm/src/desktop/menu.rs#L8) 没有韩语翻译资源，当前缺整套语言支持。"
+      }
+    ]
+  },
+  {
+    "theme": "平台构建、安装包与版本更新",
+    "items": [
+      {
+        "issue": 185,
+        "title": "支持 Apple M1",
+        "evidence": "文档只承诺 macOS 待实机验收，未提供 Apple Silicon 构建/测试证据。（依据：特定操作系统、发行版或打包资源，当前仓库仅保留跨平台状态层，未包含该上游运行环境）"
+      },
+      {
+        "issue": 520,
+        "title": "支持 Apple M1",
+        "evidence": "文档仅说明 macOS 待实机验收，没有 Apple Silicon 构建证明。（依据：发行包/原生渲染与目标平台构建，当前仓库没有对应打包资源或实机证据）"
+      },
+      {
+        "issue": 799,
+        "title": "提供 Linux Flatpak 分发",
+        "evidence": "仓库中只有 Cargo 应用定义，未找到 Flatpak 清单或构建、发布脚本。 [根/Cargo.toml:1](../../Cargo.toml#L1)、[应用/Cargo.toml:1](../../apps/windterm/Cargo.toml#L1)"
+      },
+      {
+        "issue": 849,
+        "title": "提供 Android 版本",
+        "evidence": "入口为终端及可选桌面窗口，仓库无 Android 应用入口、清单和打包工程。 [应用/Cargo.toml:24](../../apps/windterm/Cargo.toml#L24)、[main.rs:153](../../apps/windterm/src/main.rs#L153)"
+      },
+      {
+        "issue": 997,
+        "title": "提供 Apple Silicon 原生发行包",
+        "evidence": "仓库中没有 macOS ARM 原生打包或发布产物。此处按发行支持判定，未据此断言 Rust 源码不能交叉编译。 [根/Cargo.toml:1](../../Cargo.toml#L1)、[应用/Cargo.toml:24](../../apps/windterm/Cargo.toml#L24)"
+      },
+      {
+        "issue": 1070,
+        "title": "提供 Linux ARM64 发行版本",
+        "evidence": "仓库未提供 Linux AArch64 安装包、目标构建脚本或交叉验证记录。仅判定交付缺口，不推断源码架构兼容性。 [根/Cargo.toml:1](../../Cargo.toml#L1)、[应用/Cargo.toml:1](../../apps/windterm/Cargo.toml#L1)"
+      },
+      {
+        "issue": 1127,
+        "title": "增加自动更新",
+        "evidence": "现有实现和 `docs/features.md` 的范围说明未覆盖该能力，属于对应缺失。"
+      },
+      {
+        "issue": 1162,
+        "title": "ARM64 架构版本",
+        "evidence": "仓库没有 ARM64 安装包、交叉构建任务或发布产物，见根 `Cargo.toml` 和 `apps/windterm/Cargo.toml`。"
+      },
+      {
+        "issue": 2351,
+        "title": "提供 ARM64 架构构建包",
+        "evidence": "仓库提供 Cargo 源码构建，没有随仓库交付的 ARM64 发行包或发布流程。能否编译需另验。 [Cargo:1](../../Cargo.toml#L1) [features:118](../../docs/features.md#L118)"
+      },
+      {
+        "issue": 2415,
+        "title": "Apple 芯片上 Homebrew 以 x86 模式运行，希望提供原生包",
+        "evidence": "仓库未交付 Apple 芯片原生应用包，Shell 直接启动指定程序。未验证上游包的转译现象。 [pty:41](../../crates/protocol/src/pty.rs#L41) [features:111](../../docs/features.md#L111)"
+      },
+      {
+        "issue": 2793,
+        "title": "缺少 ARM 安装包",
+        "evidence": "仓库给出源码构建流程，未提供 ARM 安装包或对应打包目标。 [Cargo.toml#L1](../../Cargo.toml#L1-L16)、[README.md#L7](../../README.md#L7-L20)"
+      },
+      {
+        "issue": 2842,
+        "title": "Linux 缺少可直接安装的 deb 包",
+        "evidence": "现有流程以 Cargo 构建运行，仓库未提供 Debian 打包规则或安装文件。 [Cargo.toml#L1](../../Cargo.toml#L1-L16)、[README.md#L7](../../README.md#L7-L20)"
+      },
+      {
+        "issue": 2890,
+        "title": "提供 Linux 原生 RPM 及 DEB 安装包",
+        "evidence": "仓库提供源码构建入口，未包含这两种发行包的生成流程。 [Cargo.toml#L1](../../Cargo.toml#L1-L16)、[README.md#L7](../../README.md#L7-L20)"
+      },
+      {
+        "issue": 3006,
+        "title": "希望提供可直接安装的安装程序",
+        "evidence": "项目提供源码构建方式，未提供安装器工程或可分发安装文件。 [Cargo.toml#L1](../../Cargo.toml#L1-L16)、[README.md#L7](../../README.md#L7-L20)"
+      },
+      {
+        "issue": 3008,
+        "title": "提供原生 Windows ARM 构建包",
+        "evidence": "未提供 Windows ARM 成品或专门打包流程，不能据此推断源码无法交叉编译。 [Cargo.toml#L1](../../Cargo.toml#L1-L16)、[README.md#L7](../../README.md#L7-L20)"
+      },
+      {
+        "issue": 3069,
+        "title": "希望提供苹果 M 系列原生版本",
+        "evidence": "[Cargo.toml#L24](../../apps/windterm/Cargo.toml#L24) 提供原生窗口源码，仓库中未提供 Apple Silicon 安装包或相应发布流程。"
+      },
+      {
+        "issue": 3523,
+        "title": "希望提供 macOS 和 Linux 的 ARM 构建",
+        "evidence": "[Cargo.toml#L1](../../Cargo.toml#L1) 为 Cargo 源码工作区，未提供这两个平台的 ARM 发布包及打包流程。"
+      },
+      {
+        "issue": 3533,
+        "title": "请求 Mac ARM64 发行版",
+        "evidence": "[Cargo.toml#L27](../../apps/windterm/Cargo.toml#L27) 定义窗口依赖，项目未附 macOS ARM64 应用包或对应发布任务。"
+      },
+      {
+        "issue": 3550,
+        "title": "macOS 需要摆脱 x86 转译的 ARM 包",
+        "evidence": "[Cargo.toml#L24](../../apps/windterm/Cargo.toml#L24) 仅声明原生窗口特性，仓库没有 Apple Silicon 发布产物。不能据此推断源码不能编译。"
+      },
+      {
+        "issue": 3595,
+        "title": "请求提供 AArch 架构的发行包",
+        "evidence": "[Cargo.toml#L1](../../Cargo.toml#L1) 定义构建成员，仓库无面向 AArch 的独立发行包或发布配置。"
+      },
+      {
+        "issue": 3606,
+        "title": "希望提供 Mac ARM64 原生发行版",
+        "evidence": "[Cargo.toml#L25](../../apps/windterm/Cargo.toml#L25) 可启用桌面后端，但未随仓库提供 macOS ARM64 发行包。"
+      },
+      {
+        "issue": 3616,
+        "title": "请求 macOS 原生 Apple Silicon 客户端",
+        "evidence": "[Cargo.toml#L27](../../apps/windterm/Cargo.toml#L27) 使用可移植的窗口依赖，仓库未提供无需转译的成品应用。"
+      },
+      {
+        "issue": 3622,
+        "title": "请求适配各代 Apple Silicon 的原生包",
+        "evidence": "[Cargo.toml#L1](../../Cargo.toml#L1) 只有源码工作区，未包含面向苹果芯片的构建发布任务或通用应用包。"
+      },
+      {
+        "issue": 3638,
+        "title": "希望解决 Mac 对 Intel 应用的兼容提示",
+        "evidence": "[Cargo.toml#L24](../../apps/windterm/Cargo.toml#L24) 只有窗口构建选项，仓库内没有免转译的 Apple Silicon 发布包。"
+      },
+      {
+        "issue": 3652,
+        "title": "需要 M1 至 M5 可用的原生程序",
+        "evidence": "[Cargo.toml#L24](../../apps/windterm/Cargo.toml#L24) 仅提供从源码启用窗口的构建选项，未提供相应 Mac ARM 包。"
+      },
+      {
+        "issue": 3682,
+        "title": "希望下载 macOS ARM 版本",
+        "evidence": "[Cargo.toml#L24](../../apps/windterm/Cargo.toml#L24) 提供源码构建入口，未提供可下载的原生 Mac ARM 成品或打包任务。"
+      },
+      {
+        "issue": 3712,
+        "title": "希望为苹果芯片提供原生构建",
+        "evidence": "[Cargo.toml#L1](../../Cargo.toml#L1) 为源码工作区，未提供 Apple Silicon 安装包或相应自动发布配置。"
+      }
+    ]
+  }
+]

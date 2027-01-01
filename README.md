@@ -4,6 +4,8 @@
 
 [功能对照与分期](docs/features.md) 按上游公开 README 的 59 个功能条目逐行登记，另列快捷键、性能场景和远期规划。项目仅对照公开功能清单，独立编写实现，通用依赖通过 Cargo 引用。[上游 README](https://github.com/kingToolbox/WindTerm/blob/a8336c1d1e3dd1a981500dae8ef9eb42066de95f/README.md#license) 说明 WindTerm 部分开源，已发布的源码除第三方目录外采用 Apache-2.0。该说明只描述上游。
 
+[平台构建与发布说明](docs/release.md) 记录 Linux、macOS（含 Apple Silicon）和 Windows 的多架构构建矩阵、打包清单与发布步骤。
+
 ## 快速验证
 
 需要 Rust 1.85 或以上版本和 Cargo。格式检查和静态检查分别需要 rustfmt、Clippy。以下示例适用于 Bash 或 Zsh。

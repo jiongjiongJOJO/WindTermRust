@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=WindTermRust
+Comment=Cross-platform terminal workbench
+Exec=windterm --window
+Icon=io.github.windterm.WindTermRust
+Terminal=false
+Categories=System;TerminalEmulator;Network;
+StartupNotify=true

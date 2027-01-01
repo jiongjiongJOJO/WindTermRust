@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.windterm.WindTermRust</id>
+  <name>WindTermRust</name>
+  <summary>Cross-platform terminal workbench</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer_name>WindTermRust maintainers</developer_name>
+  <description>
+    <p>A Rust terminal client and session workbench for local shells and remote sessions.</p>
+  </description>
+  <launchable type="desktop-id">io.github.windterm.WindTermRust.desktop</launchable>
+  <url type="homepage">https://github.com/jiongjiongJOJO/WindTermRust</url>
+  <content_rating type="oars-1.1"/>
+</component>

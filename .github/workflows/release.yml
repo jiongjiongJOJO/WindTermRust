@@ -1,0 +1,171 @@
+name: build-and-release
+
+on:
+  pull_request:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: workspace tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: 1.85.0
+          target: x86_64-unknown-linux-gnu
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+  build:
+    name: ${{ matrix.platform }} ${{ matrix.architecture }}
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            architecture: x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - platform: linux
+            architecture: arm64
+            runner: ubuntu-24.04
+            target: aarch64-unknown-linux-gnu
+          - platform: macos
+            architecture: x86_64
+            runner: macos-13
+            target: x86_64-apple-darwin
+          - platform: macos
+            architecture: arm64
+            runner: macos-14
+            target: aarch64-apple-darwin
+          - platform: windows
+            architecture: x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - platform: windows
+            architecture: arm64
+            runner: windows-latest
+            target: aarch64-pc-windows-msvc
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: 1.85.0
+          target: ${{ matrix.target }}
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          fi
+          test -n "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Install Linux package tools
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes dpkg-dev rpm flatpak flatpak-builder
+          flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          if [[ "${{ matrix.architecture }}" == arm64 ]]; then
+            flatpak install --user --arch=aarch64 --noninteractive --assumeyes \
+              flathub org.gnome.Platform//47 org.gnome.Sdk//47
+          else
+            flatpak install --user --arch=x86_64 --noninteractive --assumeyes \
+              flathub org.gnome.Platform//47 org.gnome.Sdk//47
+          fi
+      - name: Install cross for Linux ARM64
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          cargo install cross --locked --root "$RUNNER_TEMP/cargo"
+          echo "$RUNNER_TEMP/cargo/bin" >> "$GITHUB_PATH"
+      - name: Install Inno Setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: choco install innosetup --no-progress --yes
+      - name: Configure MSVC environment
+        if: matrix.platform == 'windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.architecture == 'arm64' && 'amd64_arm64' || 'amd64' }}
+      - name: Package Linux
+        if: matrix.platform == 'linux'
+        shell: bash
+        env:
+          CARGO_CMD: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'cross' || 'cargo' }}
+          BUILD_FLATPAK: '1'
+        run: |
+          set -euo pipefail
+          scripts/package-linux.sh "${{ matrix.target }}" "${{ steps.version.outputs.version }}" dist
+      - name: Package macOS
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/package-macos.sh "${{ matrix.target }}" "${{ steps.version.outputs.version }}" dist
+      - name: Package Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          .\scripts\package-windows.ps1 `
+            -Target '${{ matrix.target }}' `
+            -Version '${{ steps.version.outputs.version }}' `
+            -OutputDirectory dist
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windterm-${{ matrix.platform }}-${{ matrix.architecture }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: attach release artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: windterm-*
+          path: dist
+          merge-multiple: true
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t assets < <(find dist -mindepth 1 -maxdepth 1 -type f -print)
+          test "${#assets[@]}" -gt 0
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi
+

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="WindTermRust">
+  <rect width="128" height="128" rx="18" fill="#172033"/>
+  <path d="M28 35h72v58H28z" fill="#263653" stroke="#8bd5ff" stroke-width="5"/>
+  <path d="m43 52 15 12-15 12M65 79h20" fill="none" stroke="#f5d06f" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+</svg>
