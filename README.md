@@ -1,6 +1,6 @@
 # WindTermRust
 
-用 Rust 分阶段实现跨平台终端。默认从标准输入读取 VT 字节流，导出纯文本或静态 HTML 快照。第二阶段新增交互式命令行终端，第三阶段加入可运行的工作台状态模型和 `--gui` 终端工作台入口。
+用 Rust 分阶段实现跨平台终端。默认从标准输入读取 VT 字节流，导出纯文本或静态 HTML 快照。第二阶段新增交互式命令行终端，第三阶段加入 `--gui` 终端工作台，第四阶段接入 SFTP 资源管理器和文件传输。
 
 [功能对照与分期](docs/features.md) 按上游公开 README 的 59 个功能条目逐行登记，另列快捷键、性能场景和远期规划。项目仅对照公开功能清单，独立编写实现，通用依赖通过 Cargo 引用。[上游 README](https://github.com/kingToolbox/WindTerm/blob/a8336c1d1e3dd1a981500dae8ef9eb42066de95f/README.md#license) 说明 WindTerm 部分开源，已发布的源码除第三方目录外采用 Apache-2.0。该说明只描述上游。
 
@@ -53,6 +53,25 @@ cargo run --locked -p windterm -- --config examples/live.toml --gui
 
 工作台快捷键包括 `Ctrl+Tab` 切换标签、`Ctrl+S` 将另一个标签放入分屏、`Ctrl+W` 关闭当前标签、`Ctrl+]` 退出。核心状态位于 [`windterm-workbench`](crates/workbench/src/lib.rs)，桌面渲染器只负责输入、重绘和会话轮询。此阶段没有加入窗口工具包，因此 `--gui` 是终端桌面适配器，原生窗口后端仍待平台验收。
 
+#### 资源管理器
+
+在 `--gui` 中按 `Ctrl+E` 打开当前标签的文件面板。本地根目录为启动工作台时的工作目录。配置了目标的 `sftp` 标签会通过系统 `sftp` 客户端另外读取远端初始目录 `.`，其他标签只显示本地列表。面板和交互终端各自维护当前目录。
+
+| 按键 | 操作 |
+| --- | --- |
+| `Tab` | 切换本地和远端。窄屏只显示当前侧 |
+| `↑`、`↓`、`Home`、`End` | 移动选择 |
+| `Enter`、`Backspace` | 进入目录、返回上级，最多返回初始目录 |
+| `r` | 刷新列表 |
+| `c` | 将选中的普通文件复制到另一侧当前目录，保留同名目标 |
+| `x` | 取消列表请求或尚未开始发布的传输 |
+| `Esc`、`Ctrl+E` | 隐藏面板，后台任务继续运行 |
+
+每个标签同时执行一个操作。下载按本地临时文件长度显示进度，长时间上传约每三秒另查一次远端临时文件大小。传输结束核对字节数，再以原文件名发布并刷新目标列表。上传依赖服务端支持硬链接，无法建立时会停止发布。取消或失败时清理临时文件，远端断连可能导致清理失败，面板会提示。列表按 OpenSSH 长格式解析，限 8 MiB，目录与符号链接不参与传输。
+
+Unix 测试默认使用隔离的本地程序。另可设置 `WINDTERM_TEST_SFTP_SERVER` 为本机 `sftp-server` 可执行文件的绝对路径，运行 `cargo test --locked -p windterm-workbench openssh_local_round_trip` 验证 OpenSSH 在两个临时目录之间的文件往返。
+
+
 工作台的本地文件浏览器把操作限制在选定根目录内，支持列出、进入目录、新建文件或目录、复制、改名和删除空目录。远端部分提供经过校验的 OpenSSH SFTP 批处理命令描述，认证和进程生命周期仍由调用方管理，工作台不会接收或保存凭据。
 
 | `protocol` | `connection` 字段 | 实现和范围 |
@@ -78,7 +97,7 @@ cargo run --locked -p windterm -- --config examples/live.toml --gui
 | [windterm-protocol](crates/protocol/src/lib.rs) | 通道打开、收发、尺寸同步、Telnet 协商和进程管理 | [通道测试](crates/protocol/tests/channels.rs) |
 | [windterm-session](crates/session/src/lib.rs) | 会话 ID、顺序、焦点、生命周期、尺寸和独立终端 | [会话行为](crates/session/tests/sessions.rs)、[连接生命周期](crates/session/tests/live.rs) |
 | [windterm-config](crates/config/src/lib.rs) | TOML 读写与校验、命名主题、颜色解析、启动配置 | [配置及配色](crates/config/tests/config.rs) |
-| [windterm-workbench](crates/workbench/src/lib.rs) | 标签、分屏、会话树、快速连接、本地文件浏览和 SFTP 命令描述 | [工作台行为](crates/workbench/tests/workbench.rs) |
+| [windterm-workbench](crates/workbench/src/lib.rs) | 标签、分屏、会话树、快速连接、资源管理器和 SFTP 传输任务 | [工作台行为](crates/workbench/tests/workbench.rs)、[SFTP 测试](crates/workbench/src/sftp/tests.rs) |
 | [windterm](apps/windterm/src/main.rs) | 快照导出、交互式输入、工作台适配器与增量绘制 | [离线命令行](apps/windterm/tests/cli.rs)、[嵌套 PTY](apps/windterm/tests/live.rs) |
 
 `Config::load` 或 `Config::from_toml` 校验完整配置，`create_sessions` 按顺序建立会话。调用 `SessionManager::feed` 传入字节，使用 `Session::terminal` 读取渲染状态。直接使用终端库时，`Terminal::default()` 即可接收 `feed(&[u8])`。终端层不依赖文件格式、UI 或传输层。

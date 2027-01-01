@@ -4,16 +4,18 @@
 //! the commands that a desktop renderer needs, so a native renderer can be
 //! added per platform without changing session, layout, or file semantics.
 
+mod explorer;
 mod files;
 mod layout;
 mod quick_connect;
+mod sftp;
+mod transfer;
 mod tree;
 
-pub use files::{
-    FileBrowserError, FileEntry, FileKind, LocalFileBrowser, RemoteSftpCommand,
-    RemoteSftpOperation,
-};
+pub use explorer::{ExplorerAction, ExplorerPanel, ExplorerSide};
+pub use files::{FileBrowserError, FileEntry, FileKind, LocalFileBrowser};
 pub use layout::{Direction, LayoutError, PaneId, Tab, TabId, WorkbenchLayout};
 pub use quick_connect::{QuickConnectError, QuickConnectRequest};
+pub use sftp::{RemoteSftpCommand, RemoteSftpOperation, SftpClient};
+pub use transfer::{TransferDirection, TransferProgress, TransferState, TransferTask};
 pub use tree::{NodeId, SessionTree, TreeError, TreeItem};
-

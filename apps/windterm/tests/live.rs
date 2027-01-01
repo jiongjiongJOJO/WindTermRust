@@ -47,6 +47,7 @@ fn start(script: &str) -> (tempfile::TempDir, Connection) {
 }
 
 // Do not dump process output on timeout or an unexpected exit.
+#[track_caller]
 fn wait_for(terminal: &mut Connection, marker: Option<&[u8]>) -> Vec<u8> {
     let mut bytes = Vec::new();
     let start = Instant::now();
@@ -102,4 +103,89 @@ fn final_frame_is_drawn_and_osc_is_not_forwarded() {
     let output = wait_for(&mut terminal, None);
     assert!(output.windows(11).any(|w| w == b"final-frame"));
     assert!(!output.windows(18).any(|w| w == b"never-forward-this"));
+}
+
+#[test]
+fn desktop_explorer_navigates_and_copies_both_ways_after_terminal_exits() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir(root.join("local")).unwrap();
+    fs::create_dir(root.join("remote")).unwrap();
+    fs::write(root.join("local/send me"), b"upload").unwrap();
+    fs::write(root.join("remote/take me"), b"download").unwrap();
+    fs::write(
+        root.join("gui.toml"),
+        r#"
+        [[sessions]]
+        name = "files"
+        protocol = "sftp"
+        connection = { host = "example.invalid" }
+    "#,
+    )
+    .unwrap();
+
+    // Only the child sees the fixture client. The interactive instance exits
+    // at once, while the separate batch instances service the panel.
+    let client = root.join("sftp");
+    fs::write(
+        &client,
+        r#"#!/bin/sh
+set -eu
+case " $* " in *" -b - "*) ;; *) exit 0 ;; esac
+IFS= read -r line
+first=$(printf '%s' "$line" | cut -d "'" -f 2)
+second=$(printf '%s' "$line" | cut -d "'" -f 4)
+cd ../remote
+case "$line" in
+  '@cd '*)
+    IFS= read -r list
+    test "$list" = '@ls -lan'
+    case "$first" in
+      .) echo 'drwxr-xr-x ? 1 1 0 Jan  1 10:00 folder'
+         if test -f 'send me'; then echo '-rw-r--r-- ? 1 1 6 Jan  1 10:00 send me'; fi ;;
+      ./folder) echo '-rw-r--r-- ? 1 1 8 Jan  1 10:00 take me' ;;
+      *) exit 1 ;;
+    esac ;;
+  '@put '*) cp "$first" "$second"
+            IFS= read -r list
+            echo "-rw-r--r-- ? 1 1 6 Jan  1 10:00 $second" ;;
+  '@ln '*) ln "$first" "$second" ;;
+  'rm '*) rm "$first" ;;
+  '@get '*) test "$first" = './folder/take me'
+            cp 'take me' "$second" ;;
+  *) exit 1 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&client, fs::Permissions::from_mode(0o700)).unwrap();
+    let endpoint = Endpoint::Shell {
+        program: Some("/bin/sh".into()),
+        args: vec![
+            "-c".into(),
+            r#"cd "$1/local" && PATH="$1:$PATH" exec "$2" --config ../gui.toml --gui"#.into(),
+            "fixture".into(),
+            root.into(),
+            env!("CARGO_BIN_EXE_windterm").into(),
+        ],
+    };
+    let mut terminal = Connection::open(&endpoint, TerminalOptions::default()).unwrap();
+    wait_for(&mut terminal, Some(b"Ctrl+E files"));
+    terminal.send(&[5]).unwrap();
+    wait_for(&mut terminal, Some(b"folder/"));
+    terminal.send(b"c").unwrap();
+    wait_for(&mut terminal, Some(b"Upload complete  6 / 6 bytes"));
+    assert!(fs::read(root.join("remote/send me")).unwrap() == b"upload");
+    assert_eq!(fs::read_dir(root.join("remote")).unwrap().count(), 2);
+    terminal.send(b"\t\r").unwrap();
+    wait_for(&mut terminal, Some(b"take me"));
+    terminal.send(b"c").unwrap();
+    wait_for(&mut terminal, Some(b"Download complete  8 / 8 bytes"));
+    assert!(fs::read(root.join("local/take me")).unwrap() == b"download");
+    terminal.send(b"c").unwrap();
+    wait_for(&mut terminal, Some(b"destination already exists"));
+    terminal.send(&[27]).unwrap();
+    wait_for(&mut terminal, Some(b"Ctrl+E files"));
+    terminal.send(&[29]).unwrap();
+    wait_for(&mut terminal, None);
 }

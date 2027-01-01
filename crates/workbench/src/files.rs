@@ -1,11 +1,8 @@
 use std::{
-    ffi::OsString,
     fs::{self, DirEntry, File},
     io::{self, Write},
     path::{Component, Path, PathBuf},
 };
-
-use windterm_protocol::Endpoint;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
@@ -24,6 +21,19 @@ pub struct FileEntry {
 }
 
 impl FileEntry {
+    pub(crate) fn remote(parent: &Path, name: &str, kind: FileKind, size: u64) -> Self {
+        Self {
+            name: name.to_owned(),
+            path: parent.join(name),
+            kind,
+            size,
+        }
+    }
+
+    pub(crate) fn sort(entries: &mut [Self]) {
+        entries.sort_by_cached_key(|e| (e.name.to_lowercase(), e.name.clone()));
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -50,6 +60,15 @@ pub enum FileBrowserError {
     NotDirectory,
     CannotDeleteDirectory,
     UnsupportedEndpoint,
+    InvalidListing,
+    ListingTooLarge,
+    SftpFailed,
+    Busy,
+    Cancelled,
+    AlreadyExists,
+    NotFile,
+    SizeMismatch,
+    CleanupFailed,
 }
 
 impl From<io::Error> for FileBrowserError {
@@ -67,6 +86,15 @@ impl std::fmt::Display for FileBrowserError {
             Self::OutsideRoot => "file browser path leaves its root",
             Self::NotDirectory => "file browser path is not a directory",
             Self::CannotDeleteDirectory => "directories must be empty before deletion",
+            Self::InvalidListing => "invalid SFTP listing",
+            Self::ListingTooLarge => "SFTP listing too large",
+            Self::SftpFailed => "SFTP operation failed",
+            Self::Busy => "file operation in progress",
+            Self::Cancelled => "file operation cancelled",
+            Self::AlreadyExists => "destination already exists",
+            Self::NotFile => "select a regular file",
+            Self::SizeMismatch => "transferred file size changed",
+            Self::CleanupFailed => "could not remove temporary remote file",
             Self::UnsupportedEndpoint => "remote file browser needs an SFTP endpoint",
         })
     }
@@ -103,10 +131,10 @@ impl LocalFileBrowser {
     }
 
     pub fn list(&self) -> Result<Vec<FileEntry>, FileBrowserError> {
-        let mut entries = fs::read_dir(&self.current)?
+        let mut entries = fs::read_dir(self.resolve_existing(&self.current)?)?
             .map(|entry| entry.and_then(file_entry))
             .collect::<Result<Vec<_>, io::Error>>()?;
-        entries.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.name.cmp(&b.name)));
+        FileEntry::sort(&mut entries);
         Ok(entries)
     }
 
@@ -138,13 +166,21 @@ impl LocalFileBrowser {
         file_entry_from_path(path).map_err(Into::into)
     }
 
-    pub fn create_file(&self, name: impl AsRef<Path>, bytes: &[u8]) -> Result<FileEntry, FileBrowserError> {
+    pub fn create_file(
+        &self,
+        name: impl AsRef<Path>,
+        bytes: &[u8],
+    ) -> Result<FileEntry, FileBrowserError> {
         let path = self.resolve_new(name)?;
         File::create(&path)?.write_all(bytes)?;
         file_entry_from_path(path).map_err(Into::into)
     }
 
-    pub fn rename(&self, from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<FileEntry, FileBrowserError> {
+    pub fn rename(
+        &self,
+        from: impl AsRef<Path>,
+        to: impl AsRef<Path>,
+    ) -> Result<FileEntry, FileBrowserError> {
         let from = self.resolve_existing(from)?;
         if from == self.root {
             return Err(FileBrowserError::OutsideRoot);
@@ -154,7 +190,11 @@ impl LocalFileBrowser {
         file_entry_from_path(to).map_err(Into::into)
     }
 
-    pub fn copy(&self, from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<FileEntry, FileBrowserError> {
+    pub fn copy(
+        &self,
+        from: impl AsRef<Path>,
+        to: impl AsRef<Path>,
+    ) -> Result<FileEntry, FileBrowserError> {
         let from = self.resolve_existing(from)?;
         let to = self.resolve_new(to)?;
         if from.is_dir() {
@@ -182,8 +222,7 @@ impl LocalFileBrowser {
         }
     }
 
-    fn resolve_existing(&self, path: impl AsRef<Path>) -> Result<PathBuf, FileBrowserError> {
-        let path = self.join_path(path.as_ref())?;
+    fn canonical_in_root(&self, path: &Path) -> Result<PathBuf, FileBrowserError> {
         let canonical = fs::canonicalize(path)?;
         if canonical.starts_with(&self.root) {
             Ok(canonical)
@@ -192,13 +231,26 @@ impl LocalFileBrowser {
         }
     }
 
-    fn resolve_new(&self, path: impl AsRef<Path>) -> Result<PathBuf, FileBrowserError> {
+    fn resolve_existing(&self, path: impl AsRef<Path>) -> Result<PathBuf, FileBrowserError> {
+        self.canonical_in_root(&self.join_path(path.as_ref())?)
+    }
+
+    pub(crate) fn resolve_upload(&self, path: &Path) -> Result<(PathBuf, u64), FileBrowserError> {
+        let path = self.join_path(path)?;
+        let canonical = self.canonical_in_root(&path)?;
+        // A selection may have become a link since the last directory refresh.
+        // Inspect the directory entry itself, even for a link inside the root.
+        let meta = fs::symlink_metadata(path)?;
+        if !meta.is_file() {
+            return Err(FileBrowserError::NotFile);
+        }
+        Ok((canonical, meta.len()))
+    }
+
+    pub(crate) fn resolve_new(&self, path: impl AsRef<Path>) -> Result<PathBuf, FileBrowserError> {
         let path = self.join_path(path.as_ref())?;
         let parent = path.parent().ok_or(FileBrowserError::InvalidPath)?;
-        let parent = fs::canonicalize(parent)?;
-        if !parent.starts_with(&self.root) {
-            return Err(FileBrowserError::OutsideRoot);
-        }
+        let parent = self.canonical_in_root(parent)?;
         Ok(parent.join(path.file_name().ok_or(FileBrowserError::InvalidPath)?))
     }
 
@@ -213,7 +265,10 @@ impl LocalFileBrowser {
                 Err(FileBrowserError::OutsideRoot)
             }
         } else {
-            if path.components().any(|part| matches!(part, Component::ParentDir)) {
+            if path
+                .components()
+                .any(|part| matches!(part, Component::ParentDir))
+            {
                 let candidate = self.current.join(path);
                 if !candidate.starts_with(&self.root) {
                     return Err(FileBrowserError::OutsideRoot);
@@ -252,71 +307,3 @@ fn file_entry_from_path(path: PathBuf) -> io::Result<FileEntry> {
         size: metadata.len(),
     })
 }
-
-/// A safe, non-interactive OpenSSH SFTP request. It is intentionally a command
-/// description rather than an executor, leaving process lifetime and auth to
-/// the application while keeping credentials out of this crate.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RemoteSftpCommand {
-    program: OsString,
-    args: Vec<OsString>,
-    script: Vec<u8>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RemoteSftpOperation {
-    List { remote: PathBuf },
-    Upload { local: PathBuf, remote: PathBuf },
-    Download { remote: PathBuf, local: PathBuf },
-    Rename { from: PathBuf, to: PathBuf },
-    Remove { remote: PathBuf },
-    MakeDirectory { remote: PathBuf },
-}
-
-impl RemoteSftpCommand {
-    pub fn build(endpoint: &Endpoint, operation: RemoteSftpOperation) -> Result<Self, FileBrowserError> {
-        let Endpoint::Sftp { host, port } = endpoint else {
-            return Err(FileBrowserError::UnsupportedEndpoint);
-        };
-        endpoint.validate().map_err(|_| FileBrowserError::UnsupportedEndpoint)?;
-        let mut args = vec!["-q".into(), "-oBatchMode=yes".into(), "-oStrictHostKeyChecking=yes".into(), "-oConnectTimeout=10".into(), "-oClearAllForwardings=yes".into(), "-oPermitLocalCommand=no".into()];
-        if let Some(port) = port {
-            args.extend(["-P".into(), port.to_string().into()]);
-        }
-        let destination = host
-            .parse::<std::net::Ipv6Addr>()
-            .map_or_else(|_| host.clone(), |address| format!("[{address}]"));
-        args.push(destination.into());
-        let script = match operation {
-            RemoteSftpOperation::List { remote } => format!("ls -1 {}\n", quote_path(&remote)),
-            RemoteSftpOperation::Upload { local, remote } => format!("put {} {}\n", quote_path(&local), quote_path(&remote)),
-            RemoteSftpOperation::Download { remote, local } => format!("get {} {}\n", quote_path(&remote), quote_path(&local)),
-            RemoteSftpOperation::Rename { from, to } => format!("rename {} {}\n", quote_path(&from), quote_path(&to)),
-            RemoteSftpOperation::Remove { remote } => format!("rm {}\n", quote_path(&remote)),
-            RemoteSftpOperation::MakeDirectory { remote } => format!("mkdir {}\n", quote_path(&remote)),
-        };
-        Ok(Self {
-            program: "sftp".into(),
-            args,
-            script: script.into_bytes(),
-        })
-    }
-
-    pub fn program(&self) -> &std::ffi::OsStr {
-        &self.program
-    }
-
-    pub fn args(&self) -> &[OsString] {
-        &self.args
-    }
-
-    pub fn script(&self) -> &[u8] {
-        &self.script
-    }
-}
-
-fn quote_path(path: &Path) -> String {
-    let path = path.to_string_lossy();
-    format!("'{}'", path.replace('\'', "'\\''"))
-}
-

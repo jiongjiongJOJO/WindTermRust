@@ -766,6 +766,7 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "tempfile",
+ "unicode-width",
  "windterm-config",
  "windterm-protocol",
  "windterm-session",
@@ -815,6 +816,8 @@ dependencies = [
 name = "windterm-workbench"
 version = "0.1.0"
 dependencies = [
+ "getrandom",
+ "nix 0.28.0",
  "tempfile",
  "windterm-protocol",
  "windterm-session",
