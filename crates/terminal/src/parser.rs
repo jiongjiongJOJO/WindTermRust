@@ -70,11 +70,23 @@ impl Perform for State {
             } else {
                 ch
             };
+            if !self.screen.style.hidden {
+                if let Some(text) = &mut self.transcript {
+                    text.push(glyph);
+                }
+            }
             self.screen.print(glyph, self.modes);
         }
     }
 
     fn execute(&mut self, byte: u8) {
+        if let Some(text) = &mut self.transcript {
+            match byte {
+                b'\t' => text.push('\t'),
+                0x0a..=0x0c => text.push('\n'),
+                _ => {}
+            }
+        }
         let screen = &mut self.screen;
         match byte {
             0x0e => self.active_charset = 1,
@@ -114,7 +126,12 @@ impl Perform for State {
             }
             b'H' => self.tabs[self.screen.cursor.column] = true,
             b'M' => self.screen.reverse_index(),
-            b'c' => *self = Self::new(self.options()),
+            b'c' => {
+                let mut reset = Self::new(self.options());
+                reset.screen.received = self.screen.received;
+                reset.transcript = self.transcript.take();
+                *self = reset;
+            }
             _ => {}
         }
     }

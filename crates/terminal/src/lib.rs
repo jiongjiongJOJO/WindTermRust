@@ -10,7 +10,7 @@ pub use row::{Cell, CellWidth, Row};
 pub use screen::{Cursor, Screen};
 pub use style::{Color, Rgb, Style};
 
-use std::{fmt, ops::Range};
+use std::{fmt, ops::Range, time::SystemTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TerminalOptions {
@@ -139,6 +139,7 @@ struct State {
     tabs: Vec<bool>,
     line_drawing: [bool; 2],
     active_charset: usize,
+    transcript: Option<String>,
 }
 
 impl State {
@@ -150,6 +151,7 @@ impl State {
             title: String::new(),
             line_drawing: [false; 2],
             active_charset: 0,
+            transcript: None,
             tabs: (0..options.columns).map(|i| i % 8 == 0).collect(),
         }
     }
@@ -159,6 +161,7 @@ impl State {
     }
 
     fn alternate(&mut self, enable: bool) {
+        let received = self.screen.received;
         if enable && self.primary.is_none() {
             let mut options = self.screen.options;
             options.scrollback = 0;
@@ -169,6 +172,7 @@ impl State {
                 self.screen.damage(0..self.screen.rows.len());
             }
         }
+        self.screen.received = received;
     }
 }
 
@@ -191,6 +195,19 @@ impl Terminal {
     }
 
     pub fn feed(&mut self, bytes: &[u8]) {
+        self.feed_at(bytes, SystemTime::now());
+    }
+
+    /// Capture printable output during parsing, even when a single read
+    /// scrolls through more than the entire history.
+    pub fn feed_recorded(&mut self, bytes: &[u8], transcript: &mut String) {
+        self.state.transcript = Some(std::mem::take(transcript));
+        self.feed(bytes);
+        *transcript = self.state.transcript.take().unwrap_or_default();
+    }
+
+    pub fn feed_at(&mut self, bytes: &[u8], received: SystemTime) {
+        self.state.screen.received = received;
         let old = self.screen().cursor();
         let before = self.modes();
         self.parser.advance(&mut self.state, bytes);

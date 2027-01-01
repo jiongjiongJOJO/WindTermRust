@@ -1,3 +1,8 @@
+mod geometry;
+mod persistence;
+
+pub use geometry::PaneArea;
+
 use std::collections::BTreeMap;
 
 use windterm_session::SessionId;
@@ -77,7 +82,10 @@ impl std::error::Error for LayoutError {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum PaneNode {
-    Leaf { id: PaneId, tab: TabId },
+    Leaf {
+        id: PaneId,
+        tab: TabId,
+    },
     Split {
         id: PaneId,
         direction: Direction,
@@ -98,21 +106,16 @@ impl PaneNode {
         }
     }
 
-    /// Remove a tab and collapse the split branch that contained it. The
-    /// remaining branch keeps its pane identity and terminal assignment.
-    fn remove_tab(&mut self, tab: TabId) -> bool {
-        match self {
-            Self::Leaf { tab: current, .. } => *current == tab,
-            Self::Split { first, second, .. } => {
-                if first.remove_tab(tab) {
-                    *self = (**second).clone();
-                    true
-                } else if second.remove_tab(tab) {
-                    *self = (**first).clone();
-                    true
-                } else {
-                    false
-                }
+    // Only the immediate parent of the removed leaf collapses.
+    fn remove_tab(&mut self, tab: TabId) {
+        if let Self::Split { first, second, .. } = self {
+            if matches!(**first, Self::Leaf { tab: current, .. } if current == tab) {
+                *self = (**second).clone();
+            } else if matches!(**second, Self::Leaf { tab: current, .. } if current == tab) {
+                *self = (**first).clone();
+            } else {
+                first.remove_tab(tab);
+                second.remove_tab(tab);
             }
         }
     }
@@ -151,7 +154,7 @@ impl PaneNode {
         };
         let next = Self::Leaf { id, tab };
         *self = Self::Split {
-            id: *current,
+            id: PaneId(id.0 - 1),
             direction,
             ratio_percent: 50,
             first: Box::new(old),
@@ -268,7 +271,10 @@ impl WorkbenchLayout {
                 .replace_tab(pane, tab_id);
         } else {
             let pane = PaneId(self.next_pane);
-            self.root = Some(PaneNode::Leaf { id: pane, tab: tab_id });
+            self.root = Some(PaneNode::Leaf {
+                id: pane,
+                tab: tab_id,
+            });
             self.active_pane = Some(pane);
         }
         self.active_tab = Some(tab_id);
@@ -285,7 +291,11 @@ impl WorkbenchLayout {
             return Err(LayoutError::NotFound);
         }
         self.active_tab = Some(tab);
-        if let Some((pane, _)) = self.panes().into_iter().find(|(_, current)| *current == tab) {
+        if let Some((pane, _)) = self
+            .panes()
+            .into_iter()
+            .find(|(_, current)| *current == tab)
+        {
             self.active_pane = Some(pane);
         } else if let Some(pane) = self.active_pane {
             self.root
@@ -301,11 +311,13 @@ impl WorkbenchLayout {
         direction: Direction,
         tab: TabId,
     ) -> Result<PaneId, LayoutError> {
-        if !self.tabs.contains_key(&tab) || self.panes().iter().any(|(_, current)| *current == tab) {
+        if !self.tabs.contains_key(&tab) || self.panes().iter().any(|(_, current)| *current == tab)
+        {
             return Err(LayoutError::NotFound);
         }
         let pane = self.active_pane.ok_or(LayoutError::NotFound)?;
-        self.next_pane = self.next_pane.checked_add(1).ok_or(LayoutError::NotFound)?;
+        // Reserve separate identifiers for the branch and its new leaf.
+        self.next_pane = self.next_pane.checked_add(2).ok_or(LayoutError::NotFound)?;
         let new_pane = PaneId(self.next_pane);
         let root = self.root.as_mut().ok_or(LayoutError::NotFound)?;
         if !root.split(pane, direction, tab, new_pane) {
@@ -346,36 +358,21 @@ impl WorkbenchLayout {
         if self.tabs.remove(&tab).is_none() {
             return Err(LayoutError::NotFound);
         }
-        let replacement = self.tabs.keys().copied().next().ok_or(LayoutError::NotFound)?;
+        let replacement = self
+            .tabs
+            .keys()
+            .copied()
+            .next()
+            .ok_or(LayoutError::NotFound)?;
+        let root = self.root.as_mut().expect("a nonempty layout has a root");
+        match root {
+            PaneNode::Leaf { tab: current, .. } if *current == tab => *current = replacement,
+            _ => root.remove_tab(tab),
+        }
         if self.active_tab == Some(tab) {
-            self.active_tab = Some(replacement);
-        }
-        if let Some(root) = self.root.as_mut() {
-            if matches!(root, PaneNode::Leaf { tab: current, .. } if *current == tab) {
-                if let PaneNode::Leaf { tab: current, .. } = root {
-                    *current = replacement;
-                }
-            } else {
-                root.remove_tab(tab);
-            }
-        }
-        if self.root.is_none() {
-            self.next_pane = self.next_pane.checked_add(1).ok_or(LayoutError::NotFound)?;
-            let pane = PaneId(self.next_pane);
-            self.root = Some(PaneNode::Leaf { id: pane, tab: replacement });
+            let (pane, current) = self.panes()[0];
             self.active_pane = Some(pane);
-        } else if !self
-            .panes()
-            .iter()
-            .any(|(pane, _)| Some(*pane) == self.active_pane)
-        {
-            if let Some((pane, _)) = self
-                .panes()
-                .into_iter()
-                .find(|(_, current)| Some(*current) == self.active_tab)
-            {
-                self.active_pane = Some(pane);
-            }
+            self.active_tab = Some(current);
         }
         Ok(())
     }
@@ -390,4 +387,3 @@ fn valid_title(title: String) -> Result<String, LayoutError> {
     }
     Ok(title)
 }
-

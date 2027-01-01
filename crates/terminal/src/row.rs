@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{ops::Range, time::SystemTime};
 
 use crate::Style;
 
@@ -48,22 +48,40 @@ impl Cell {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Row(pub(crate) Vec<Cell>);
+#[derive(Clone, Debug, Eq)]
+pub struct Row {
+    pub(crate) cells: Vec<Cell>,
+    pub(crate) timestamp: Option<SystemTime>,
+}
+
+// Screen equality describes rendered contents, independent of feed timing.
+impl PartialEq for Row {
+    fn eq(&self, other: &Self) -> bool {
+        self.cells == other.cells
+    }
+}
 
 impl Row {
     pub(crate) fn blank(columns: usize, style: Style) -> Self {
-        Self(vec![Cell::blank(style); columns])
+        Self {
+            cells: vec![Cell::blank(style); columns],
+            timestamp: None,
+        }
+    }
+
+    /// Receipt time of the first glyph since the row was last cleared.
+    pub fn timestamp(&self) -> Option<SystemTime> {
+        self.timestamp
     }
 
     pub fn cells(&self) -> &[Cell] {
-        &self.0
+        &self.cells
     }
 
     /// Plain text for this row, omitting trailing ASCII spaces.
     pub fn text(&self) -> String {
         let mut text = String::new();
-        for cell in &self.0 {
+        for cell in &self.cells {
             text.push_str(cell.visible_text());
         }
         text.truncate(text.trim_end_matches(' ').len());
@@ -72,21 +90,24 @@ impl Row {
 
     // A cut between a lead and a continuation would leave an invalid half.
     fn split_at(&mut self, boundary: usize, style: Style) {
-        if boundary < self.0.len() && self.0[boundary].width == CellWidth::Continuation {
-            self.0[boundary - 1..=boundary].fill(Cell::blank(style));
+        if boundary < self.cells.len() && self.cells[boundary].width == CellWidth::Continuation {
+            self.cells[boundary - 1..=boundary].fill(Cell::blank(style));
         }
     }
 
     pub(crate) fn resize(&mut self, columns: usize) {
         self.split_at(columns, Style::default());
-        self.0.resize_with(columns, Cell::default);
+        self.cells.resize_with(columns, Cell::default);
     }
 
     pub(crate) fn erase(&mut self, range: Range<usize>, style: Style) {
+        if range == (0..self.cells.len()) {
+            self.timestamp = None;
+        }
         self.split_at(range.start, style);
         self.split_at(range.end, style);
         let blank = Cell::blank(style);
-        for cell in &mut self.0[range] {
+        for cell in &mut self.cells[range] {
             // Recycle short buffers when a scrollback row returns to the viewport.
             if cell.text.capacity() > 16 {
                 cell.text = String::new();
@@ -99,25 +120,25 @@ impl Row {
     }
 
     pub(crate) fn insert(&mut self, col: usize, count: usize, style: Style) {
-        let count = count.min(self.0.len() - col);
+        let count = count.min(self.cells.len() - col);
         self.split_at(col, style);
-        self.split_at(self.0.len() - count, style);
-        self.0[col..].rotate_right(count);
-        self.0[col..col + count].fill(Cell::blank(style));
+        self.split_at(self.cells.len() - count, style);
+        self.cells[col..].rotate_right(count);
+        self.cells[col..col + count].fill(Cell::blank(style));
     }
 
     pub(crate) fn delete(&mut self, col: usize, count: usize, style: Style) {
-        let len = self.0.len();
+        let len = self.cells.len();
         let count = count.min(len - col);
         self.erase(col..col + count, style);
-        self.0[col..].rotate_left(count);
+        self.cells[col..].rotate_left(count);
     }
 
     pub(crate) fn put(&mut self, col: usize, glyph: &str, wide: bool, style: Style) {
         let end = col + 1 + usize::from(wide);
         self.split_at(col, style);
         self.split_at(end, style);
-        let cell = &mut self.0[col];
+        let cell = &mut self.cells[col];
         cell.text.clear();
         cell.text.push_str(glyph);
         cell.style = style;
@@ -127,7 +148,7 @@ impl Row {
             CellWidth::Single
         };
         if wide {
-            self.0[col + 1] = Cell {
+            self.cells[col + 1] = Cell {
                 text: String::new(),
                 width: CellWidth::Continuation,
                 style,

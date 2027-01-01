@@ -9,5 +9,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+tempfile.workspace = true
 windterm-protocol.workspace = true
 windterm-terminal.workspace = true

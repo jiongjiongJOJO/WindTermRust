@@ -141,6 +141,11 @@ pub fn run(config: &Config, name: Option<&str>) -> Result<(), Box<dyn Error>> {
     let (cols, rows) = terminal::size()?;
     sessions.resize(id, cols.into(), rows.into())?;
     sessions.connect(id, &endpoint)?;
+    if config.auto_log() {
+        sessions
+            .start_logging(id, &config.log_directory(), config.log_limits())
+            .map_err(|_| "cannot start session log")?;
+    }
 
     let mut console = Console::enter()?;
     let mut out = BufWriter::new(io::stdout());
@@ -172,6 +177,9 @@ pub fn run(config: &Config, name: Option<&str>) -> Result<(), Box<dyn Error>> {
         }
         // Even a process that exits in the same pass gets a final frame.
         if let Some(code) = exit {
+            if sessions.get(id)?.log_failed() {
+                return Err("session log write failed".into());
+            }
             if code != 0 {
                 return Err(format!("terminal process exited with status {code}").into());
             }
@@ -208,6 +216,9 @@ pub fn run(config: &Config, name: Option<&str>) -> Result<(), Box<dyn Error>> {
             };
             match input {
                 Input::Send(bytes) => pending = Some(bytes),
+                Input::Disconnect if sessions.get(id)?.log_failed() => {
+                    return Err("session log write failed".into());
+                }
                 Input::Disconnect => return Ok(()),
                 Input::Ignore => (),
             }

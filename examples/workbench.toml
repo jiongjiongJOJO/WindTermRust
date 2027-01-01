@@ -1,0 +1,19 @@
+# 两个本地标签。使用 Ctrl+S 分屏，再用 F7 切换焦点。
+[workbench]
+quick_bar = ["search", "outline", "fold", "timestamps", "log", "next-tab", "next-pane", "split"]
+timestamps = false
+layout_file = "../target/workbench/layout.toml"
+
+[logging]
+automatic = false
+directory = "../target/workbench/logs"
+max_bytes = 4194304
+keep_files = 5
+
+[[sessions]]
+name = "first"
+protocol = "shell"
+
+[[sessions]]
+name = "second"
+protocol = "shell"

@@ -1,12 +1,17 @@
 //! Ordered terminal sessions. Only an explicit connect opens a live channel.
 
+mod logging;
+
 use std::{
     collections::BTreeMap,
-    fmt,
+    fmt, io,
     ops::{Bound, Range},
+    path::{Path, PathBuf},
     time::Duration,
 };
 
+pub use logging::LogLimits;
+use logging::SessionLog;
 use windterm_protocol::{Connection, Error as ChannelError, Event};
 pub use windterm_protocol::{Endpoint, Protocol};
 use windterm_terminal::{Terminal, TerminalOptions};
@@ -78,6 +83,8 @@ pub struct Session {
     protocol: Protocol,
     options: TerminalOptions,
     buffer: Buffer,
+    log: Option<SessionLog>,
+    log_failed: bool,
 }
 
 impl Session {
@@ -107,6 +114,14 @@ impl Session {
 
     pub fn is_connected(&self) -> bool {
         matches!(self.buffer, Buffer::Running(_, Some(_)))
+    }
+
+    pub fn is_logging(&self) -> bool {
+        self.log.is_some()
+    }
+
+    pub fn log_failed(&self) -> bool {
+        self.log_failed
     }
 
     fn channel(&mut self) -> Result<&mut Connection, SessionError> {
@@ -214,6 +229,8 @@ impl SessionManager {
                 protocol,
                 options,
                 buffer: Buffer::Idle,
+                log: None,
+                log_failed: false,
             },
         );
         self.selected.get_or_insert(id);
@@ -240,6 +257,7 @@ impl SessionManager {
             return Err(SessionError::AlreadyRunning);
         }
         session.buffer = Buffer::Running(Box::new(Terminal::new(session.options)), None);
+        session.log_failed = false;
         Ok(())
     }
 
@@ -259,6 +277,7 @@ impl SessionManager {
             Box::new(Terminal::new(session.options)),
             Some(Box::new(connection)),
         );
+        session.log_failed = false;
         Ok(())
     }
 
@@ -300,14 +319,48 @@ impl SessionManager {
         if let Buffer::Running(term, _) = std::mem::replace(&mut session.buffer, Buffer::Idle) {
             session.buffer = Buffer::Stopped(term);
         }
+        session.log = None;
+        Ok(())
+    }
+
+    /// Start a separate recording for this run. Repeated starts are idempotent.
+    pub fn start_logging(
+        &mut self,
+        id: SessionId,
+        directory: &Path,
+        limits: LogLimits,
+    ) -> io::Result<PathBuf> {
+        let session = self.get_mut(id).map_err(io::Error::other)?;
+        if session.state() != SessionState::Running {
+            return Err(io::Error::other(SessionError::NotRunning));
+        }
+        if session.log.is_none() {
+            let log = SessionLog::new(directory, id, limits);
+            session.log_failed = log.is_err();
+            session.log = Some(log?);
+        }
+        Ok(session.log.as_ref().unwrap().directory.clone())
+    }
+
+    pub fn stop_logging(&mut self, id: SessionId) -> Result<(), SessionError> {
+        self.get_mut(id)?.log = None;
         Ok(())
     }
 
     pub fn feed(&mut self, id: SessionId, bytes: &[u8]) -> Result<(), SessionError> {
-        let Buffer::Running(term, _) = &mut self.get_mut(id)?.buffer else {
+        let session = self.get_mut(id)?;
+        let Buffer::Running(term, _) = &mut session.buffer else {
             return Err(SessionError::NotRunning);
         };
-        term.feed(bytes);
+        if let Some(log) = &mut session.log {
+            // Storage errors must never take down the live terminal.
+            if log.record(term, bytes).is_err() {
+                session.log = None;
+                session.log_failed = true;
+            }
+        } else {
+            term.feed(bytes);
+        }
         Ok(())
     }
 

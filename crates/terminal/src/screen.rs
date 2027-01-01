@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, ops::Range};
+use std::{collections::VecDeque, ops::Range, time::SystemTime};
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -17,6 +17,8 @@ pub struct Screen {
     pub(crate) options: TerminalOptions,
     pub(crate) rows: Vec<Row>,
     pub(crate) history: VecDeque<Row>,
+    first_line: u64,
+    pub(crate) received: SystemTime,
     pub(crate) cursor: Cursor,
     pub(crate) style: Style,
     pub(crate) margins: Range<usize>,
@@ -33,6 +35,8 @@ impl Screen {
             options,
             rows: vec![Row::blank(options.columns, Style::default()); options.rows],
             history: VecDeque::new(),
+            first_line: 0,
+            received: SystemTime::UNIX_EPOCH,
             cursor: Cursor::default(),
             style: Style::default(),
             margins: 0..options.rows,
@@ -49,6 +53,21 @@ impl Screen {
     /// Scrolled-off lines, oldest first. The alternate screen has no history.
     pub fn history(&self) -> &VecDeque<Row> {
         &self.history
+    }
+
+    /// Zero-based positions spanning history and viewport. Ordinary scrolling
+    /// preserves a line's position until it leaves the bounded history.
+    pub fn line_range(&self) -> Range<u64> {
+        self.first_line..self.first_line + (self.history.len() + self.rows.len()) as u64
+    }
+
+    pub fn line(&self, position: u64) -> Option<&Row> {
+        let offset = usize::try_from(position.checked_sub(self.first_line)?).ok()?;
+        if offset < self.history.len() {
+            self.history.get(offset)
+        } else {
+            self.rows.get(offset - self.history.len())
+        }
     }
 
     pub fn cursor(&self) -> Cursor {
@@ -141,11 +160,15 @@ impl Screen {
     pub(crate) fn scroll_up(&mut self, area: Range<usize>, count: usize, record: bool) {
         self.damage(area.clone());
         let count = count.min(area.len());
-        let record = record && self.options.scrollback != 0 && area == (0..self.rows.len());
+        let record = record && area == (0..self.rows.len());
+        if record {
+            let available = self.options.scrollback - self.history.len();
+            self.first_line += count.saturating_sub(available) as u64;
+        }
         self.rows[area.clone()].rotate_left(count);
         let cols = self.columns();
         for row in &mut self.rows[area.end - count..area.end] {
-            if record {
+            if record && self.options.scrollback != 0 {
                 if self.history.len() < self.options.scrollback {
                     let fresh = Row::blank(cols, self.style);
                     self.history.push_back(std::mem::replace(row, fresh));
@@ -200,6 +223,7 @@ impl Screen {
             }
             2 => 0..self.rows.len(),
             3 => {
+                self.first_line += self.history.len() as u64;
                 self.history.clear();
                 return;
             }
@@ -247,7 +271,7 @@ impl Screen {
         } else {
             return false;
         };
-        let cells = &mut self.rows[row].0;
+        let cells = &mut self.rows[row].cells;
         if cells[col].width == CellWidth::Continuation {
             col -= 1;
         }
@@ -307,6 +331,7 @@ impl Screen {
             line.insert(col, width, style);
         }
         line.put(col, glyph, width == 2, style);
+        line.timestamp.get_or_insert(self.received);
         self.at_margin = col + width == cols;
         self.cursor.column = (col + width).min(cols - 1);
     }

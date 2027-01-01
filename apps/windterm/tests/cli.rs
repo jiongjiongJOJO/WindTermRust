@@ -88,3 +88,18 @@ fn live_mode_is_explicit_and_requires_a_terminal() {
     assert!(out.status.success());
     assert_eq!(out.stdout, b"still offline\n");
 }
+
+#[test]
+fn snapshots_never_create_layout_or_log_files_even_when_configured() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    std::fs::write(
+        &path,
+        "[workbench]\nlayout_file='layout.toml'\n[logging]\nautomatic=true\ndirectory='out'\n",
+    )
+    .unwrap();
+    let out = snapshot(&["--config", path.to_str().unwrap()], b"offline");
+    assert!(out.status.success());
+    assert!(out.stdout == b"offline\n");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}

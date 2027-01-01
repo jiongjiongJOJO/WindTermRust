@@ -766,6 +766,7 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "tempfile",
+ "unicode-segmentation",
  "unicode-width",
  "windterm-config",
  "windterm-protocol",
@@ -799,6 +800,7 @@ dependencies = [
 name = "windterm-session"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "windterm-protocol",
  "windterm-terminal",
 ]
@@ -818,9 +820,13 @@ version = "0.1.0"
 dependencies = [
  "getrandom",
  "nix 0.28.0",
+ "serde",
  "tempfile",
+ "toml",
+ "unicode-width",
  "windterm-protocol",
  "windterm-session",
+ "windterm-terminal",
 ]
 
 [[package]]

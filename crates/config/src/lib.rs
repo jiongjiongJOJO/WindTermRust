@@ -1,22 +1,25 @@
 //! Validated, bounded TOML configuration with named color themes.
 
 mod theme;
+mod workbench;
 
 use std::{
     collections::BTreeMap,
     fmt,
     fs::File,
     io::{self, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 use theme::ThemeSpec;
 use windterm_protocol::{Endpoint, Protocol};
-use windterm_session::{SessionError, SessionManager};
+use windterm_session::{LogLimits, SessionError, SessionManager};
 use windterm_terminal::TerminalOptions;
 
 pub use theme::{ResolvedColors, Theme};
+use workbench::Logging;
+pub use workbench::{QuickAction, WorkbenchSettings};
 
 const MAX_BYTES: usize = 1024 * 1024;
 
@@ -28,6 +31,7 @@ pub enum ConfigError {
     InvalidTerminalSize,
     InvalidConnection,
     InvalidTheme,
+    InvalidWorkbench,
     UnknownTheme,
     Session(SessionError),
     SessionLimit,
@@ -54,6 +58,7 @@ impl fmt::Display for ConfigError {
             Self::InvalidConnection => f.write_str("missing or invalid connection settings"),
             Self::InvalidTerminalSize => f.write_str("invalid terminal dimensions or history size"),
             Self::InvalidTheme => f.write_str("invalid theme name or color"),
+            Self::InvalidWorkbench => f.write_str("invalid workbench or logging settings"),
             Self::UnknownTheme => f.write_str("unknown theme"),
             Self::Session(e) => write!(f, "invalid session configuration ({e})"),
             Self::SessionLimit => f.write_str("too many sessions or startup cells"),
@@ -168,6 +173,8 @@ fn enabled() -> bool {
 struct FileConfig {
     theme: String,
     terminal: TerminalSpec,
+    workbench: WorkbenchSettings,
+    logging: Logging,
     themes: BTreeMap<String, ThemeSpec>,
     sessions: Vec<SessionProfile>,
 }
@@ -177,6 +184,8 @@ impl Default for FileConfig {
         Self {
             theme: "night".into(),
             terminal: TerminalSpec::default(),
+            workbench: WorkbenchSettings::default(),
+            logging: Logging::default(),
             themes: BTreeMap::new(),
             sessions: vec![SessionProfile {
                 name: "local".into(),
@@ -191,6 +200,7 @@ impl Default for FileConfig {
 #[derive(Debug)]
 pub struct Config {
     file: FileConfig,
+    base: PathBuf,
     terminal: TerminalOptions,
     themes: BTreeMap<String, Theme>,
 }
@@ -203,6 +213,7 @@ impl Default for Config {
 
 impl Config {
     pub fn load(path: impl AsRef<Path>) -> Result<Self, ConfigError> {
+        let path = path.as_ref();
         let mut bytes = Vec::new();
         File::open(path)?
             .take(MAX_BYTES as u64 + 1)
@@ -210,7 +221,12 @@ impl Config {
         if bytes.len() > MAX_BYTES {
             return Err(ConfigError::TooLarge);
         }
-        Self::from_toml(std::str::from_utf8(&bytes).map_err(|_| ConfigError::InvalidToml)?)
+        let mut config =
+            Self::from_toml(std::str::from_utf8(&bytes).map_err(|_| ConfigError::InvalidToml)?)?;
+        if let Some(parent) = path.parent() {
+            config.base = parent.to_owned();
+        }
+        Ok(config)
     }
 
     pub fn from_toml(text: &str) -> Result<Self, ConfigError> {
@@ -237,6 +253,12 @@ impl Config {
     }
 
     fn validate(file: FileConfig) -> Result<Self, ConfigError> {
+        if !file.workbench.valid()
+            || file.logging.limits().is_none()
+            || file.logging.directory.as_os_str().is_empty()
+        {
+            return Err(ConfigError::InvalidWorkbench);
+        }
         let t = &file.terminal;
         let terminal = TerminalOptions::new(t.columns, t.rows, t.scrollback)
             .map_err(|_| ConfigError::InvalidTerminalSize)?;
@@ -263,6 +285,7 @@ impl Config {
         }
         let config = Self {
             file,
+            base: PathBuf::new(),
             terminal,
             themes,
         };
@@ -273,6 +296,32 @@ impl Config {
 
     pub fn terminal(&self) -> TerminalOptions {
         self.terminal
+    }
+
+    pub fn workbench(&self) -> &WorkbenchSettings {
+        &self.file.workbench
+    }
+
+    pub fn layout_file(&self) -> Option<PathBuf> {
+        self.workbench()
+            .layout_file
+            .as_ref()
+            .map(|path| self.base.join(path))
+    }
+
+    pub fn auto_log(&self) -> bool {
+        self.file.logging.automatic
+    }
+
+    pub fn log_directory(&self) -> PathBuf {
+        self.base.join(&self.file.logging.directory)
+    }
+
+    pub fn log_limits(&self) -> LogLimits {
+        self.file
+            .logging
+            .limits()
+            .expect("validated logging settings")
     }
 
     pub fn themes(&self) -> impl ExactSizeIterator<Item = (&str, &Theme)> {
